@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Connexion – Analyse de Données</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+  <style>
+    :root{--bg:#0f0f23;--accent:#3b82f6;--accent-dark:#1e40af;--card:rgba(0,0,0,.72);--border:rgba(255,255,255,.1);--text:#e5e7eb;}
+    *{box-sizing:border-box;}
+    body{min-height:100vh;display:flex;align-items:center;justify-content:center;
+      background:linear-gradient(135deg,#0f0f23 0%,#1a1a3e 40%,#2d2d5f 70%,#1a1a3e 100%) fixed;
+      font-family:'Segoe UI',sans-serif;color:var(--text);}
+    body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+      background-image:
+        radial-gradient(circle at 20% 80%,rgba(120,119,198,.4) 0%,transparent 50%),
+        radial-gradient(circle at 80% 20%,rgba(255,119,198,.3) 0%,transparent 50%),
+        radial-gradient(circle at 50% 50%,rgba(120,219,255,.2) 0%,transparent 50%);
+      animation:orbs 18s ease-in-out infinite;}
+    @keyframes orbs{0%,100%{transform:translateY(0);}50%{transform:translateY(-25px);}}
+
+    .login-wrap{position:relative;z-index:1;width:100%;max-width:480px;padding:20px;}
+    .brand{text-align:center;margin-bottom:28px;}
+    .brand h1{font-size:1.8rem;font-weight:700;margin-bottom:6px;}
+    .brand p{color:rgba(255,255,255,.55);font-size:.9rem;}
+    .card-glass{background:var(--card);backdrop-filter:blur(14px);border:1px solid var(--border);
+      border-radius:16px;padding:30px;box-shadow:0 12px 48px rgba(0,0,0,.4);}
+
+    /* Role selector */
+    .role-selector{display:flex;gap:10px;margin-bottom:26px;}
+    .role-card{flex:1;padding:14px 10px;border:2px solid var(--border);border-radius:12px;
+      background:rgba(255,255,255,.04);cursor:pointer;text-align:center;transition:all .2s;user-select:none;}
+    .role-card:hover{background:rgba(255,255,255,.08);}
+    .role-card.selected.admin-card {border-color:#ef4444;background:rgba(239,68,68,.12);}
+    .role-card.selected.user-card  {border-color:#3b82f6;background:rgba(59,130,246,.12);}
+    .role-card .rc-icon{font-size:1.6rem;margin-bottom:6px;}
+    .role-card .rc-label{font-size:.8rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;}
+    .role-card .rc-desc{font-size:.72rem;color:rgba(255,255,255,.45);margin-top:3px;}
+    .admin-card .rc-icon{color:#fca5a5;}
+    .user-card  .rc-icon{color:#93c5fd;}
+
+    /* Tabs */
+    .tab-nav{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px;}
+    .tab-btn{flex:1;padding:11px;background:transparent;border:none;color:rgba(255,255,255,.5);
+      font-weight:600;font-size:.9rem;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;}
+    .tab-btn.active{color:#fff;border-bottom-color:var(--accent);}
+    .tab-pane{display:none;}.tab-pane.active{display:block;}
+
+    /* Inputs */
+    .form-group{margin-bottom:16px;}
+    label{font-size:.82rem;color:rgba(255,255,255,.65);display:block;margin-bottom:5px;}
+    input{width:100%;padding:11px 14px;background:rgba(255,255,255,.07);border:1px solid var(--border);
+      border-radius:8px;color:#fff;font-size:.9rem;outline:none;transition:all .25s;}
+    input:focus{border-color:var(--accent);background:rgba(255,255,255,.1);box-shadow:0 0 0 2px rgba(59,130,246,.25);}
+    input::placeholder{color:rgba(255,255,255,.25);}
+    select{width:100%;padding:11px 14px;background:rgba(255,255,255,.07);border:1px solid var(--border);
+      border-radius:8px;color:#fff;font-size:.9rem;outline:none;appearance:none;}
+    select option{background:#1a1a3e;color:#fff;}
+    .checkbox-row{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:.85rem;color:rgba(255,255,255,.6);}
+    .checkbox-row input[type=checkbox]{width:auto;}
+
+    .btn-submit{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+      color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.95rem;cursor:pointer;
+      letter-spacing:.5px;text-transform:uppercase;transition:all .25s;}
+    .btn-submit:hover{opacity:.88;transform:translateY(-1px);}
+    .btn-submit.admin-btn{background:linear-gradient(135deg,#dc2626,#991b1b);}
+
+    .alert{border-radius:8px;padding:11px 14px;font-size:.85rem;font-weight:500;margin-bottom:16px;}
+    .alert-danger {background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#fca5a5;}
+    .alert-success{background:rgba(16,185,129,.2);border:1px solid rgba(16,185,129,.4);color:#6ee7b7;}
+
+    .hint-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:600;margin-bottom:16px;}
+    .hint-admin{background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+    .hint-user {background:rgba(59,130,246,.2);color:#93c5fd;border:1px solid rgba(59,130,246,.3);}
+
+    footer{text-align:center;margin-top:22px;font-size:.78rem;color:rgba(255,255,255,.3);}
+  </style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="brand">
+    <h1>📊 DataAnalyzer</h1>
+    <p>Application professionnelle d'analyse et préparation des données</p>
+  </div>
+
+  <div class="card-glass">
+    {% if error   %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+    <!-- ═══ PHASE 1 : Choisir le type de compte ═══ -->
+    <div id="phase1">
+      <div style="font-size:.82rem;color:rgba(255,255,255,.5);text-align:center;margin-bottom:14px;text-transform:uppercase;letter-spacing:1px;">Sélectionnez votre espace</div>
+      <div class="role-selector">
+        <div class="role-card admin-card" onclick="selectRole('admin')">
+          <div class="rc-icon"><i class="fas fa-crown"></i></div>
+          <div class="rc-label">Administrateur</div>
+          <div class="rc-desc">Gestion complète & utilisateurs</div>
+        </div>
+        <div class="role-card user-card" onclick="selectRole('user')">
+          <div class="rc-icon"><i class="fas fa-user"></i></div>
+          <div class="rc-label">Utilisateur</div>
+          <div class="rc-desc">Analyse & visualisation</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PHASE 2 : Formulaires ═══ -->
+    <div id="phase2" style="display:none;">
+      <!-- Back button -->
+      <button onclick="goBack()" style="background:none;border:none;color:rgba(255,255,255,.5);font-size:.83rem;cursor:pointer;padding:0;margin-bottom:16px;display:flex;align-items:center;gap:5px;">
+        <i class="fas fa-arrow-left"></i> Changer de type
+      </button>
+
+      <!-- Role hint badge -->
+      <div id="hint-admin" class="hint-badge hint-admin" style="display:none;">
+        <i class="fas fa-crown"></i> Espace Administrateur
+      </div>
+      <div id="hint-user" class="hint-badge hint-user" style="display:none;">
+        <i class="fas fa-user"></i> Espace Utilisateur
+      </div>
+
+      <!-- Tab nav (only shown for user space) -->
+      <div id="tab-nav-wrap" class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('login',this)">Connexion</button>
+        <button id="register-tab-btn" class="tab-btn" onclick="switchTab('register',this)">Créer un compte</button>
+      </div>
+
+      <!-- ── Login form ── -->
+      <div id="login" class="tab-pane active">
+        <form method="POST" action="{{ url_for('auth.login') }}">
+          <input type="hidden" name="action" value="login"/>
+          <div class="form-group">
+            <label>Nom d'utilisateur</label>
+            <input type="text" name="username" placeholder="Votre nom d'utilisateur" required/>
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" name="password" placeholder="Votre mot de passe" required/>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="remember" name="remember"/>
+            <label for="remember" style="margin:0;">Se souvenir de moi</label>
+          </div>
+          <button type="submit" id="login-btn" class="btn-submit">Se connecter</button>
+        </form>
+      </div>
+
+      <!-- ── Register form (users only) ── -->
+      <div id="register" class="tab-pane">
+        <form method="POST" action="{{ url_for('auth.login') }}">
+          <input type="hidden" name="action" value="register"/>
+          <div class="form-group">
+            <label>Nom d'utilisateur *</label>
+            <input type="text" name="new_username" placeholder="Choisir un nom d'utilisateur" required/>
+          </div>
+          <div class="form-group">
+            <label>Mot de passe *</label>
+            <input type="password" name="new_password" placeholder="Choisir un mot de passe" required/>
+          </div>
+          <div class="form-group">
+            <label>Confirmer le mot de passe *</label>
+            <input type="password" name="confirm_password" placeholder="Confirmer le mot de passe" required/>
+          </div>
+          <div class="form-group">
+            <label>Email (optionnel)</label>
+            <input type="email" name="email" placeholder="votre@email.com"/>
+          </div>
+          <p style="font-size:.78rem;color:rgba(255,255,255,.4);margin-bottom:14px;">
+            <i class="fas fa-info-circle"></i>
+            Les nouveaux comptes ont le rôle <strong>Lecteur</strong> par défaut. Un administrateur peut modifier vos privilèges.
+          </p>
+          <button type="submit" class="btn-submit">Créer mon compte</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <footer>© 2025 DataAnalyzer | Tous droits réservés</footer>
+</div>
+
+<script>
+let currentRole = null;
+
+function selectRole(role) {
+  currentRole = role;
+  document.getElementById('phase1').style.display = 'none';
+  document.getElementById('phase2').style.display = 'block';
+
+  // Update hint badge
+  document.getElementById('hint-admin').style.display = role === 'admin' ? 'inline-flex' : 'none';
+  document.getElementById('hint-user').style.display  = role === 'user'  ? 'inline-flex' : 'none';
+
+  // Admin: hide register tab
+  const regBtn = document.getElementById('register-tab-btn');
+  if (role === 'admin') {
+    regBtn.style.display = 'none';
+    document.getElementById('login-btn').classList.add('admin-btn');
+    switchTab('login', document.querySelector('.tab-btn'));
+  } else {
+    regBtn.style.display = '';
+    document.getElementById('login-btn').classList.remove('admin-btn');
+  }
+}
+
+function goBack() {
+  document.getElementById('phase1').style.display = 'block';
+  document.getElementById('phase2').style.display = 'none';
+  currentRole = null;
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// If there's an error or success, skip to phase 2
+{% if error or success %}
+  window.onload = () => selectRole('user');
+{% endif %}
+{% if success %}
+  window.onload = () => { selectRole('user'); switchTab('login', document.querySelectorAll('.tab-btn')[0]); }
+{% endif %}
+</script>
+</body>
+</html>

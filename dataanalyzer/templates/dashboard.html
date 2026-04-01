@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – DataAnalyzer{% endblock %}
+
+{% block content %}
+<div class="page-title"><i class="fas fa-tachometer-alt" style="color:#3b82f6"></i> Tableau de Bord Analytique</div>
+
+{% if not has_data %}
+<div class="alert-glass alert-warn-glass">
+  <i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i>
+  Aucune donnée disponible. Importez un fichier depuis la page <strong>Accueil</strong>.
+</div>
+{% else %}
+
+<div class="section-heading">📈 Principaux Indicateurs</div>
+
+{% set chart_titles = ['Tendances', 'Répartition', 'Évolution', 'Comparaison Multidimensionnelle', 'Distribution des Valeurs'] %}
+
+{% if charts %}
+<!-- Row 1: first 3 charts -->
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px;">
+  {% for i in range([3, charts|length]|min) %}
+  <div class="glass-card" style="padding:16px;">
+    <div style="font-size:.8rem;font-weight:600;color:rgba(255,255,255,.5);margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px;">
+      {{ chart_titles[i] if i < chart_titles|length else 'Graphique' }}
+    </div>
+    <div id="chart{{ i }}"></div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Row 2: remaining charts -->
+{% if charts|length > 3 %}
+<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:18px;">
+  {% for i in range(3, charts|length) %}
+  <div class="glass-card" style="padding:16px;">
+    <div style="font-size:.8rem;font-weight:600;color:rgba(255,255,255,.5);margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px;">
+      {{ chart_titles[i] if i < chart_titles|length else 'Graphique' }}
+    </div>
+    <div id="chart{{ i }}"></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="alert-glass alert-info-glass">
+  Données insuffisantes pour générer les graphiques (colonnes numériques et catégorielles requises).
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if charts %}
+<script>
+const charts = {{ charts | tojson }};
+const cfg = {responsive: true};
+const layoutPatch = {paper_bgcolor:'transparent', plot_bgcolor:'transparent', font:{color:'#e5e7eb'}, margin:{l:14,r:14,t:30,b:14}};
+charts.forEach((fig, i) => {
+  Plotly.newPlot('chart' + i, fig.data, {...fig.layout, ...layoutPatch}, cfg);
+});
+</script>
+{% endif %}
+{% endblock %}

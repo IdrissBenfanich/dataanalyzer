@@ -1,0 +1,846 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Analytics – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   POWER BI DARK THEME  –  DataAnalyzer Dashboard
+   ══════════════════════════════════════════════════════════════════ */
+* { box-sizing:border-box; }
+body { font-family:'DM Sans',sans-serif; }
+
+/* ── CSS variables ── */
+:root{
+  --dash-bg:    #0D1117;
+  --card-bg:    #161B22;
+  --card-bg2:   #1C2333;
+  --border:     rgba(255,255,255,.07);
+  --border-glow:rgba(0,180,216,.35);
+  --accent:     #00B4D8;
+  --accent2:    #0096C7;
+  --accent3:    #90E0EF;
+  --green:      #10B981;
+  --red:        #EF4444;
+  --amber:      #F59E0B;
+  --text-1:     #F1F5F9;
+  --text-2:     #94A3B8;
+  --text-3:     #475569;
+}
+
+/* ── Dashboard wrapper ── */
+.dash-root{
+  background:var(--dash-bg);
+  min-height:100vh;
+  padding:20px 24px 32px;
+}
+
+/* ── Top header ── */
+.dash-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:22px;flex-wrap:wrap;gap:12px;
+}
+.dash-title-group h1{
+  font-size:1.45rem;font-weight:700;color:var(--text-1);
+  letter-spacing:-.3px;margin:0;display:flex;align-items:center;gap:10px;
+}
+.dash-title-group p{font-size:.78rem;color:var(--text-2);margin:3px 0 0;}
+.dash-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* ── Buttons ── */
+.btn-dash{
+  padding:8px 16px;border-radius:8px;font-size:.8rem;font-weight:600;
+  cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:6px;
+  letter-spacing:.2px;border:none;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
+.btn-primary:hover{opacity:.88;transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,180,216,.35);}
+.btn-ghost{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text-2);}
+.btn-ghost:hover{background:rgba(255,255,255,.1);color:var(--text-1);}
+.btn-danger{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#FCA5A5;}
+.btn-danger:hover{background:rgba(239,68,68,.25);}
+.btn-success{background:linear-gradient(135deg,#10B981,#059669);color:#fff;}
+.btn-success:hover{opacity:.88;transform:translateY(-1px);}
+
+/* ── KPI cards row ── */
+.kpi-row{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;margin-bottom:20px;
+}
+.kpi-card{
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;
+  transition:transform .2s,border-color .2s,box-shadow .2s;cursor:pointer;
+}
+.kpi-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--kpi-color,var(--accent));
+  transform:scaleX(0);transform-origin:left;transition:transform .3s;
+}
+.kpi-card:hover::before{transform:scaleX(1);}
+.kpi-card:hover{transform:translateY(-2px);border-color:var(--border-glow);
+  box-shadow:0 8px 32px rgba(0,180,216,.12);}
+.kpi-label{font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;
+  color:var(--text-3);margin-bottom:6px;}
+.kpi-value{font-size:1.9rem;font-weight:700;color:var(--text-1);line-height:1;
+  font-family:'DM Mono',monospace;}
+.kpi-sub{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:.74rem;}
+.kpi-delta-up{color:var(--green);}
+.kpi-delta-dn{color:var(--red);}
+.kpi-ref{color:var(--text-3);}
+.kpi-sparkline{position:absolute;bottom:0;right:0;left:0;height:48px;opacity:.35;}
+
+/* ── Dashboard grid ── */
+.dash-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  grid-template-rows:auto auto auto;
+  gap:14px;
+}
+/* special spans */
+.span2{grid-column:span 2;}
+.span3{grid-column:span 3;}
+
+@media(max-width:1280px){.dash-grid{grid-template-columns:repeat(2,1fr);}.span2{grid-column:span 2;}.span3{grid-column:span 2;}}
+@media(max-width:780px){.dash-grid{grid-template-columns:1fr;}.span2,.span3{grid-column:span 1;}}
+
+/* ── Chart card ── */
+.chart-card{
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;display:flex;flex-direction:column;
+  transition:border-color .2s,box-shadow .2s;position:relative;
+}
+.chart-card:hover{border-color:rgba(0,180,216,.25);box-shadow:0 4px 24px rgba(0,180,216,.08);}
+
+/* card header */
+.cc-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 15px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.cc-title-wrap{display:flex;align-items:center;gap:9px;}
+.cc-icon{
+  width:30px;height:30px;border-radius:8px;display:flex;
+  align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0;
+}
+.cc-title{font-size:.82rem;font-weight:600;color:var(--text-1);}
+.cc-badge{
+  font-size:.62rem;padding:2px 8px;border-radius:5px;
+  background:rgba(0,180,216,.12);border:1px solid rgba(0,180,216,.22);
+  color:var(--accent);font-weight:600;
+  max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.cc-actions{display:flex;gap:4px;}
+.cc-btn{
+  width:28px;height:28px;border-radius:7px;background:transparent;
+  border:1px solid transparent;color:var(--text-3);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:.72rem;
+  transition:all .15s;
+}
+.cc-btn:hover{background:rgba(255,255,255,.08);color:var(--text-1);
+  border-color:var(--border);}
+.cc-btn.active{background:rgba(0,180,216,.15);color:var(--accent);border-color:rgba(0,180,216,.3);}
+
+/* card body */
+.cc-body{flex:1;position:relative;min-height:240px;}
+.cc-plot{position:absolute;inset:0;}
+
+/* spinner */
+.cc-spin{
+  position:absolute;inset:0;display:none;
+  background:rgba(13,17,23,.75);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;z-index:10;border-radius:0 0 14px 14px;
+}
+.cc-spin.on{display:flex;}
+.spin-ring{
+  width:36px;height:36px;
+  border:3px solid rgba(0,180,216,.15);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .65s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* placeholder */
+.cc-ph{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;
+  color:rgba(255,255,255,.1);font-size:.8rem;
+}
+.cc-ph i{font-size:2.2rem;}
+
+/* ── Settings panel (slide-in from right) ── */
+.settings-overlay{
+  position:fixed;inset:0;z-index:500;background:rgba(0,0,0,0);
+  pointer-events:none;transition:background .25s;
+}
+.settings-overlay.open{background:rgba(0,0,0,.5);pointer-events:all;}
+.settings-panel{
+  position:fixed;top:0;right:-400px;bottom:0;width:360px;
+  background:#161B22;border-left:1px solid rgba(0,180,216,.2);
+  z-index:501;transition:right .3s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.settings-panel.open{right:0;box-shadow:-12px 0 48px rgba(0,0,0,.5);}
+.sp-head{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sp-head h3{font-size:.9rem;font-weight:700;color:var(--text-1);
+  display:flex;align-items:center;gap:8px;margin:0;}
+.sp-body{flex:1;overflow-y:auto;padding:16px 20px;}
+.sp-body::-webkit-scrollbar{width:4px;}
+.sp-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+.sp-footer{padding:14px 20px;border-top:1px solid var(--border);}
+
+/* settings fields */
+.sf-group{margin-bottom:16px;}
+.sf-label{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;
+  color:var(--text-3);margin-bottom:6px;display:block;}
+.sf-select,.sf-input{
+  width:100%;padding:8px 11px;background:rgba(255,255,255,.06);
+  border:1px solid var(--border);border-radius:8px;color:var(--text-1);
+  font-size:.82rem;outline:none;-webkit-appearance:none;
+  transition:border-color .15s;font-family:'DM Sans',sans-serif;
+}
+.sf-select:focus,.sf-input:focus{border-color:var(--accent);}
+.sf-select option{background:#1C2333;color:var(--text-1);}
+.sf-select[multiple]{min-height:90px;}.sf-select[multiple] option:checked{background:var(--accent);}
+.sf-divider{height:1px;background:var(--border);margin:14px 0;}
+
+/* chart type pills */
+.type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;}
+.type-pill{
+  padding:7px 4px;text-align:center;border-radius:8px;
+  background:rgba(255,255,255,.05);border:1px solid var(--border);
+  color:var(--text-2);font-size:.74rem;cursor:pointer;transition:all .15s;
+}
+.type-pill:hover{background:rgba(0,180,216,.1);color:var(--text-1);}
+.type-pill.sel{background:rgba(0,180,216,.2);border-color:var(--accent);color:var(--accent);font-weight:600;}
+
+/* ── Saved dashboards panel ── */
+.dash-list-panel{
+  background:var(--card-bg2);border:1px solid var(--border);
+  border-radius:14px;padding:18px 20px;margin-bottom:18px;
+  display:none;
+}
+.dash-list-panel.show{display:block;}
+.dl-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;border-radius:9px;border:1px solid var(--border);
+  background:rgba(255,255,255,.03);margin-bottom:8px;
+  transition:border-color .15s;
+}
+.dl-item:hover{border-color:rgba(0,180,216,.3);}
+.dl-name{font-size:.84rem;font-weight:600;color:var(--text-1);}
+.dl-ts{font-size:.71rem;color:var(--text-3);margin-top:2px;}
+
+/* ── Toast ── */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  padding:12px 20px;border-radius:10px;font-size:.82rem;font-weight:600;
+  display:none;align-items:center;gap:8px;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);animation:toastIn .25s ease;
+}
+.toast.show{display:flex;}
+.toast.ok{background:linear-gradient(135deg,#065F46,#10B981);color:#fff;}
+.toast.err{background:linear-gradient(135deg,#7F1D1D,#EF4444);color:#fff;}
+@keyframes toastIn{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+</style>
+{% endblock %}
+
+
+{% block sidebar_extra %}
+{# sidebar is left intentionally minimal — settings are in the right panel #}
+{% endblock %}
+
+
+{% block content %}
+{% if not has_data %}
+<div style="text-align:center;padding:80px 20px;">
+  <i class="fas fa-chart-bar" style="font-size:4rem;color:rgba(0,180,216,.2);margin-bottom:20px;display:block;"></i>
+  <h3 style="color:#94A3B8;font-size:1.2rem;margin-bottom:8px;">Aucune donnée chargée</h3>
+  <p style="color:#475569;font-size:.86rem;margin-bottom:24px;">Importez un fichier depuis la page Accueil pour activer le dashboard.</p>
+  <a href="{{ url_for('home.home') }}" class="btn-dash btn-primary" style="display:inline-flex;text-decoration:none;">
+    <i class="fas fa-upload"></i> Aller à l'accueil
+  </a>
+</div>
+{% else %}
+
+<div class="dash-root">
+
+  <!-- ══ HEADER ══ -->
+  <div class="dash-header">
+    <div class="dash-title-group">
+      <h1>
+        <span style="width:34px;height:34px;background:linear-gradient(135deg,#00B4D8,#0077B6);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fas fa-chart-line" style="color:#fff;font-size:.85rem;"></i>
+        </span>
+        Dashboard Analytique
+      </h1>
+      <p>{{ num_cols|length }} colonnes numériques · {{ cat_cols|length }} catégorielles · {{ all_cols|length }} total — Configurez chaque graphique via <i class="fas fa-sliders-h" style="color:var(--accent);"></i></p>
+    </div>
+    <div class="dash-actions">
+      <button class="btn-dash btn-ghost" onclick="renderAll()"><i class="fas fa-sync-alt"></i> Actualiser</button>
+      <button class="btn-dash btn-ghost" onclick="toggleDashList()"><i class="fas fa-folder-open"></i> Mes dashboards</button>
+      <button class="btn-dash btn-success" onclick="openSaveModal()"><i class="fas fa-save"></i> Sauvegarder</button>
+    </div>
+  </div>
+
+  <!-- ══ SAVED DASHBOARDS LIST ══ -->
+  <div class="dash-list-panel" id="dashListPanel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:.82rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:1px;">
+        <i class="fas fa-bookmark" style="color:var(--accent);margin-right:6px;"></i>Dashboards sauvegardés
+      </div>
+      <button class="btn-dash btn-primary" onclick="openSaveModal()" style="padding:6px 12px;font-size:.76rem;">
+        <i class="fas fa-plus"></i> Nouveau
+      </button>
+    </div>
+    <div id="dashListItems">
+      <div style="color:#475569;font-size:.82rem;text-align:center;padding:20px;">
+        <i class="fas fa-folder-open" style="font-size:1.8rem;opacity:.3;display:block;margin-bottom:8px;"></i>
+        Aucun dashboard sauvegardé.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ KPI ROW ══ -->
+  <div class="kpi-row" id="kpiRow">
+    {% for i in range([4, num_cols|length]|min) %}
+    <div class="kpi-card" style="--kpi-color:{{ ['#00B4D8','#10B981','#F59E0B','#8B5CF6'][i] }};">
+      <div class="kpi-label">{{ num_cols[i] }}</div>
+      <div class="kpi-value" id="kv{{ i }}">—</div>
+      <div class="kpi-sub">
+        <span class="kpi-delta-up" id="kd{{ i }}"></span>
+        <span class="kpi-ref" id="kr{{ i }}"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ══ DASHBOARD GRID — 9 charts ══ -->
+  <div class="dash-grid" id="dashGrid">
+
+    <!-- Chart 1: Trend — span 2 -->
+    <div class="chart-card span2" id="cc1">
+      <div class="cc-head">
+        <div class="cc-title-wrap">
+          <div class="cc-icon" style="background:rgba(0,180,216,.15);"><i class="fas fa-chart-area" style="color:#00B4D8;"></i></div>
+          <span class="cc-title">Tendance principale</span>
+          <span class="cc-badge" id="b1"></span>
+        </div>
+        <div class="cc-actions">
+          <button class="cc-btn" title="Configurer" onclick="openSettings(1)"><i class="fas fa-sliders-h"></i></button>
+          <button class="cc-btn" title="Plein écran" onclick="toggleFullscreen(1)"><i class="fas fa-expand"></i></button>
+        </div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp1"><div class="spin-ring"></div></div><div class="cc-ph" id="ph1"><i class="fas fa-chart-area"></i><span>Cliquez sur <i class="fas fa-sliders-h"></i> pour configurer</span></div><div class="cc-plot" id="pl1" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 2: Distribution donut -->
+    <div class="chart-card" id="cc2">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(139,92,246,.15);"><i class="fas fa-chart-pie" style="color:#8B5CF6;"></i></div><span class="cc-title">Répartition</span><span class="cc-badge" id="b2"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(2)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(2)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp2"><div class="spin-ring"></div></div><div class="cc-ph" id="ph2"><i class="fas fa-chart-pie"></i><span>Configurer</span></div><div class="cc-plot" id="pl2" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 3: Multi evolution -->
+    <div class="chart-card" id="cc3">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(16,185,129,.15);"><i class="fas fa-chart-line" style="color:#10B981;"></i></div><span class="cc-title">Évolution multi</span><span class="cc-badge" id="b3"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(3)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(3)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp3"><div class="spin-ring"></div></div><div class="cc-ph" id="ph3"><i class="fas fa-chart-line"></i><span>Configurer</span></div><div class="cc-plot" id="pl3" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 4: Scatter / Bubble -->
+    <div class="chart-card" id="cc4">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(245,158,11,.15);"><i class="fas fa-circle-dot" style="color:#F59E0B;"></i></div><span class="cc-title">Comparaison</span><span class="cc-badge" id="b4"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(4)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(4)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp4"><div class="spin-ring"></div></div><div class="cc-ph" id="ph4"><i class="fas fa-circle-dot"></i><span>Configurer</span></div><div class="cc-plot" id="pl4" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 5: Distribution -->
+    <div class="chart-card" id="cc5">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(239,68,68,.15);"><i class="fas fa-chart-column" style="color:#EF4444;"></i></div><span class="cc-title">Distribution</span><span class="cc-badge" id="b5"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(5)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(5)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp5"><div class="spin-ring"></div></div><div class="cc-ph" id="ph5"><i class="fas fa-chart-column"></i><span>Configurer</span></div><div class="cc-plot" id="pl5" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 6: Heatmap — span 2 -->
+    <div class="chart-card span2" id="cc6">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(6,182,212,.15);"><i class="fas fa-table-cells" style="color:#06B6D4;"></i></div><span class="cc-title">Heatmap / Corrélation</span><span class="cc-badge" id="b6"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(6)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(6)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp6"><div class="spin-ring"></div></div><div class="cc-ph" id="ph6"><i class="fas fa-table-cells"></i><span>Configurer</span></div><div class="cc-plot" id="pl6" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 7: Rankings -->
+    <div class="chart-card" id="cc7">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(251,191,36,.15);"><i class="fas fa-ranking-star" style="color:#FBB724;"></i></div><span class="cc-title">Classement Top 10</span><span class="cc-badge" id="b7"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(7)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(7)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp7"><div class="spin-ring"></div></div><div class="cc-ph" id="ph7"><i class="fas fa-ranking-star"></i><span>Configurer</span></div><div class="cc-plot" id="pl7" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 8: Gauge KPI -->
+    <div class="chart-card" id="cc8">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(236,72,153,.15);"><i class="fas fa-gauge-high" style="color:#EC4899;"></i></div><span class="cc-title">Indicateur KPI</span><span class="cc-badge" id="b8"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(8)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(8)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body"><div class="cc-spin" id="sp8"><div class="spin-ring"></div></div><div class="cc-ph" id="ph8"><i class="fas fa-gauge-high"></i><span>Configurer</span></div><div class="cc-plot" id="pl8" style="display:none;"></div></div>
+    </div>
+
+    <!-- Chart 9: Sunburst hierarchy — span full -->
+    <div class="chart-card span3" id="cc9">
+      <div class="cc-head">
+        <div class="cc-title-wrap"><div class="cc-icon" style="background:rgba(124,58,237,.15);"><i class="fas fa-circle-nodes" style="color:#7C3AED;"></i></div><span class="cc-title">Hiérarchie / Sunburst</span><span class="cc-badge" id="b9"></span></div>
+        <div class="cc-actions"><button class="cc-btn" onclick="openSettings(9)"><i class="fas fa-sliders-h"></i></button><button class="cc-btn" onclick="toggleFullscreen(9)"><i class="fas fa-expand"></i></button></div>
+      </div>
+      <div class="cc-body" style="min-height:300px;"><div class="cc-spin" id="sp9"><div class="spin-ring"></div></div><div class="cc-ph" id="ph9"><i class="fas fa-circle-nodes"></i><span>Configurer</span></div><div class="cc-plot" id="pl9" style="display:none;"></div></div>
+    </div>
+
+  </div><!-- end dash-grid -->
+</div><!-- end dash-root -->
+
+<!-- ══ SETTINGS PANEL ══ -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+<div class="settings-panel" id="settingsPanel">
+  <div class="sp-head">
+    <h3 id="spTitle"><i class="fas fa-sliders-h" style="color:var(--accent);"></i> Configuration</h3>
+    <button class="cc-btn" onclick="closeSettings()" style="width:32px;height:32px;"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="sp-body" id="spBody"></div>
+  <div class="sp-footer">
+    <button class="btn-dash btn-primary" style="width:100%;" onclick="applySettings()">
+      <i class="fas fa-play"></i> Appliquer
+    </button>
+  </div>
+</div>
+
+<!-- ══ SAVE MODAL ══ -->
+<div id="saveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:600;align-items:center;justify-content:center;">
+  <div style="background:#161B22;border:1px solid rgba(0,180,216,.25);border-radius:16px;padding:28px;width:360px;box-shadow:0 24px 64px rgba(0,0,0,.6);">
+    <h3 style="margin:0 0 18px;color:#F1F5F9;font-size:1rem;display:flex;align-items:center;gap:8px;">
+      <i class="fas fa-save" style="color:var(--accent);"></i> Sauvegarder le dashboard
+    </h3>
+    <input id="dashNameInput" type="text" class="sf-input" placeholder="Nom du dashboard" value="Mon Dashboard"/>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn-dash btn-success" style="flex:1;" onclick="saveDashboard()"><i class="fas fa-check"></i> Sauvegarder</button>
+      <button class="btn-dash btn-ghost" style="flex:1;" onclick="closeSaveModal()"><i class="fas fa-times"></i> Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+{% endif %}
+{% endblock %}
+
+
+{% block extra_js %}
+{% if has_data %}
+<script>
+// ── Data from server ──────────────────────────────────────────────
+const ALL_COLS  = {{ all_cols  | tojson }};
+const NUM_COLS  = {{ num_cols  | tojson }};
+const CAT_COLS  = {{ cat_cols  | tojson }};
+
+// ── Chart configs (persisted between renders) ─────────────────────
+const CHART_CFG = {};
+for (let i=1; i<=9; i++) CHART_CFG[i] = null;
+
+// ── Plotly dark layout patch ──────────────────────────────────────
+const DARK = {
+  paper_bgcolor:'rgba(0,0,0,0)',
+  plot_bgcolor:'rgba(255,255,255,0.025)',
+  font:{color:'#94A3B8', size:11, family:'DM Sans, sans-serif'},
+  margin:{l:44,r:16,t:16,b:44},
+  colorway:['#00B4D8','#8B5CF6','#10B981','#F59E0B','#EF4444','#06B6D4','#FBB724','#EC4899','#7C3AED'],
+  xaxis:{gridcolor:'rgba(255,255,255,.05)', zerolinecolor:'rgba(255,255,255,.08)', tickfont:{color:'#475569',size:10}},
+  yaxis:{gridcolor:'rgba(255,255,255,.05)', zerolinecolor:'rgba(255,255,255,.08)', tickfont:{color:'#475569',size:10}},
+  legend:{bgcolor:'rgba(0,0,0,0)', font:{color:'#64748B',size:10}, orientation:'h',
+          yanchor:'bottom', y:1.02, xanchor:'right', x:1},
+};
+
+// ── Settings definitions per chart ───────────────────────────────
+const SETTINGS_DEF = {
+  1: {
+    title:'Tendance principale',
+    types:[{v:'area',l:'Aire'},{v:'line',l:'Lignes'},{v:'bar',l:'Barres'},{v:'scatter',l:'Points'}],
+    fields:[
+      {id:'x',  label:'Axe X',  type:'select', opts:ALL_COLS},
+      {id:'y',  label:'Axe Y',  type:'select', opts:NUM_COLS},
+    ]
+  },
+  2:{
+    title:'Répartition',
+    types:[{v:'pie',l:'Donut'},{v:'bar',l:'Barres'},{v:'treemap',l:'Treemap'},{v:'funnel',l:'Entonnoir'}],
+    fields:[{id:'x', label:'Catégorie', type:'select', opts:CAT_COLS}]
+  },
+  3:{
+    title:'Évolution multi',
+    types:[{v:'line',l:'Lignes'},{v:'area',l:'Aires'},{v:'bar',l:'Barres groupées'},{v:'scatter',l:'Points'}],
+    fields:[
+      {id:'x',     label:'Axe X',      type:'select', opts:ALL_COLS},
+      {id:'y_cols',label:'Métriques Y', type:'multi',  opts:NUM_COLS},
+    ]
+  },
+  4:{
+    title:'Comparaison / Bubble',
+    types:[{v:'scatter',l:'Nuage'},{v:'bubble',l:'Bulles'},{v:'line',l:'Lignes'},{v:'bar',l:'Barres'}],
+    fields:[
+      {id:'x',    label:'Axe X',  type:'select', opts:NUM_COLS},
+      {id:'y',    label:'Axe Y',  type:'select', opts:NUM_COLS},
+      {id:'size', label:'Taille', type:'select', opts:['Aucun',...NUM_COLS]},
+      {id:'color',label:'Couleur',type:'select', opts:['Aucun',...CAT_COLS]},
+    ]
+  },
+  5:{
+    title:'Distribution',
+    types:[{v:'histogram',l:'Histogramme'},{v:'box',l:'Boîte'},{v:'violin',l:'Violon'},{v:'bar',l:'Barres'}],
+    fields:[
+      {id:'y',    label:'Colonne',  type:'select', opts:NUM_COLS},
+      {id:'group',label:'Grouper',  type:'select', opts:['Aucun',...CAT_COLS]},
+    ]
+  },
+  6:{
+    title:'Heatmap / Corrélation',
+    types:[{v:'heatmap',l:'Heatmap'},{v:'stacked',l:'Empilé'},{v:'scatter_matrix',l:'Matrice'}],
+    fields:[
+      {id:'x',  label:'Catégorie X', type:'select', opts:CAT_COLS},
+      {id:'y',  label:'Valeur Y',    type:'select', opts:NUM_COLS},
+      {id:'group',label:'Couleur',   type:'select', opts:['Aucun',...CAT_COLS]},
+    ]
+  },
+  7:{
+    title:'Classement Top 10',
+    types:[{v:'bar_h',l:'Barres H'},{v:'bar',l:'Barres V'},{v:'waterfall',l:'Cascade'}],
+    fields:[
+      {id:'x', label:'Catégorie', type:'select', opts:CAT_COLS},
+      {id:'y', label:'Valeur',    type:'select', opts:NUM_COLS},
+    ]
+  },
+  8:{
+    title:'Indicateur KPI',
+    types:[{v:'sum',l:'Somme'},{v:'mean',l:'Moyenne'},{v:'max',l:'Maximum'},{v:'count',l:'Comptage'}],
+    fields:[{id:'y', label:'Colonne', type:'select', opts:NUM_COLS}]
+  },
+  9:{
+    title:'Hiérarchie Sunburst',
+    types:[{v:'sunburst',l:'Sunburst'},{v:'treemap',l:'Treemap'}],
+    fields:[{id:'y', label:'Valeur', type:'select', opts:NUM_COLS}]
+  },
+};
+
+let activeChartId = null;
+
+// ── Render ────────────────────────────────────────────────────────
+async function renderChart(id) {
+  const cfg = CHART_CFG[id];
+  if (!cfg) return;
+  const sp = document.getElementById('sp'+id);
+  const ph = document.getElementById('ph'+id);
+  const pl = document.getElementById('pl'+id);
+  sp.classList.add('on');
+
+  try {
+    const r = await fetch('/api/chart', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chart_id:id, ...cfg})
+    });
+    const d = await r.json();
+    if (d.error) {
+      ph.style.display='flex';
+      ph.innerHTML=`<i class="fas fa-exclamation-triangle" style="color:#EF4444;font-size:1.8rem;"></i><span style="color:#EF4444;">${d.error}</span>`;
+      pl.style.display='none';
+    } else {
+      ph.style.display='none';
+      pl.style.display='block';
+      const layout = mergeLayout(d.layout || {});
+      Plotly.react(pl, d.data, layout, {responsive:true, displayModeBar:false});
+      const badge = document.getElementById('b'+id);
+      if (badge) badge.textContent = badgeText(id, cfg);
+    }
+  } catch(e) {
+    ph.style.display='flex';
+    ph.innerHTML=`<i class="fas fa-wifi" style="color:#EF4444;"></i><span style="color:#EF4444;">Erreur réseau</span>`;
+    pl.style.display='none';
+  }
+  sp.classList.remove('on');
+}
+
+function mergeLayout(base) {
+  return {
+    ...base, ...DARK,
+    paper_bgcolor:DARK.paper_bgcolor,
+    plot_bgcolor:DARK.plot_bgcolor,
+    font:DARK.font,
+    margin:DARK.margin,
+    colorway:DARK.colorway,
+    xaxis:{...DARK.xaxis, ...(base.xaxis||{})},
+    yaxis:{...DARK.yaxis, ...(base.yaxis||{})},
+    legend:DARK.legend,
+  };
+}
+
+function renderAll() {
+  for (let i=1; i<=9; i++) {
+    if (CHART_CFG[i]) renderChart(i);
+  }
+  computeKPIs();
+}
+
+// ── KPI computation ───────────────────────────────────────────────
+async function computeKPIs() {
+  // Use first NUM_COLS for KPIs — fetch stats via SQL agent or compute locally
+  // We estimate from page data — a real app would call the API
+  const colors = ['#00B4D8','#10B981','#F59E0B','#8B5CF6'];
+  for (let i=0; i<Math.min(4, NUM_COLS.length); i++) {
+    const kv = document.getElementById('kv'+i);
+    const kd = document.getElementById('kd'+i);
+    const kr = document.getElementById('kr'+i);
+    if (kv) {
+      // Placeholder — will be filled by chart data
+      kv.textContent = '...';
+      if(kd) kd.textContent = '';
+      if(kr) kr.textContent = 'chargement...';
+    }
+  }
+}
+
+// ── Settings panel ────────────────────────────────────────────────
+function openSettings(id) {
+  activeChartId = id;
+  const def = SETTINGS_DEF[id];
+  const cfg = CHART_CFG[id] || {};
+
+  document.getElementById('spTitle').innerHTML =
+    `<i class="fas fa-sliders-h" style="color:var(--accent);"></i> ${def.title}`;
+
+  let html = '';
+
+  // chart type pills
+  html += `<div class="sf-group">
+    <span class="sf-label">Type de graphique</span>
+    <div class="type-grid" id="typePills">`;
+  def.types.forEach(t => {
+    const sel = (cfg.chart_type === t.v || (!cfg.chart_type && def.types[0].v === t.v)) ? ' sel' : '';
+    html += `<div class="type-pill${sel}" data-val="${t.v}" onclick="selectType(this)">${t.l}</div>`;
+  });
+  html += `</div></div><div class="sf-divider"></div>`;
+
+  // fields
+  def.fields.forEach(f => {
+    if (f.type === 'select') {
+      html += `<div class="sf-group">
+        <span class="sf-label">${f.label}</span>
+        <select class="sf-select" id="sf_${f.id}">
+          ${f.opts.map(o => `<option value="${o}" ${(cfg[f.id]===o)?'selected':''}>${o}</option>`).join('')}
+        </select></div>`;
+    } else if (f.type === 'multi') {
+      const selVals = cfg[f.id] || [];
+      html += `<div class="sf-group">
+        <span class="sf-label">${f.label}</span>
+        <select class="sf-select" id="sf_${f.id}" multiple>
+          ${f.opts.map(o => `<option value="${o}" ${selVals.includes(o)?'selected':''}>${o}</option>`).join('')}
+        </select>
+        <div style="font-size:.63rem;color:#475569;margin-top:4px;">Ctrl+clic = multi-sélection</div>
+        </div>`;
+    }
+  });
+
+  document.getElementById('spBody').innerHTML = html;
+  document.getElementById('settingsPanel').classList.add('open');
+  document.getElementById('settingsOverlay').classList.add('open');
+}
+
+function selectType(el) {
+  document.querySelectorAll('.type-pill').forEach(p => p.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function closeSettings() {
+  document.getElementById('settingsPanel').classList.remove('open');
+  document.getElementById('settingsOverlay').classList.remove('open');
+}
+
+function applySettings() {
+  const id  = activeChartId;
+  const def = SETTINGS_DEF[id];
+  const sel = document.querySelector('.type-pill.sel');
+  const ctype = sel ? sel.dataset.val : def.types[0].v;
+
+  const cfg = {chart_type: ctype};
+  def.fields.forEach(f => {
+    const el = document.getElementById('sf_'+f.id);
+    if (!el) return;
+    if (f.type === 'multi') {
+      cfg[f.id] = Array.from(el.selectedOptions).map(o=>o.value);
+    } else {
+      cfg[f.id] = el.value === 'Aucun' ? null : el.value;
+    }
+  });
+
+  CHART_CFG[id] = cfg;
+  closeSettings();
+  renderChart(id);
+}
+
+// ── Fullscreen ────────────────────────────────────────────────────
+function toggleFullscreen(id) {
+  const el = document.getElementById('pl'+id);
+  if (!el || el.style.display==='none') return;
+  if (!document.fullscreenElement) {
+    document.getElementById('cc'+id).requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+}
+
+// ── Save / Load dashboards ────────────────────────────────────────
+function toggleDashList() {
+  const p = document.getElementById('dashListPanel');
+  p.classList.toggle('show');
+  if (p.classList.contains('show')) loadDashboardList();
+}
+
+function openSaveModal() {
+  document.getElementById('saveModal').style.display = 'flex';
+  document.getElementById('dashNameInput').focus();
+}
+function closeSaveModal() {
+  document.getElementById('saveModal').style.display = 'none';
+}
+
+async function saveDashboard() {
+  const name = document.getElementById('dashNameInput').value.trim() || 'Mon Dashboard';
+  const config = {};
+  for (let i=1; i<=9; i++) if (CHART_CFG[i]) config[i] = CHART_CFG[i];
+  try {
+    const r = await fetch('/api/dashboard/save', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, config})
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ '+d.msg, 'ok'); closeSaveModal(); loadDashboardList(); }
+    else        toast('❌ Erreur sauvegarde', 'err');
+  } catch(e) { toast('❌ Erreur réseau','err'); }
+}
+
+async function loadDashboardList() {
+  const box = document.getElementById('dashListItems');
+  try {
+    const r = await fetch('/api/dashboard/list');
+    const list = await r.json();
+    if (!list.length) {
+      box.innerHTML = `<div style="color:#475569;font-size:.82rem;text-align:center;padding:20px;">
+        <i class="fas fa-folder-open" style="font-size:1.8rem;opacity:.3;display:block;margin-bottom:8px;"></i>Aucun dashboard.
+      </div>`; return;
+    }
+    box.innerHTML = list.map(d => `
+      <div class="dl-item">
+        <div><div class="dl-name">${esc(d.name)}</div><div class="dl-ts">${d.ts}</div></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-dash btn-ghost" style="padding:5px 10px;font-size:.74rem;" onclick='loadDash(${JSON.stringify(JSON.stringify(d))})'>
+            <i class="fas fa-upload"></i> Charger
+          </button>
+          <button class="btn-dash btn-danger" style="padding:5px 10px;font-size:.74rem;" onclick="delDash('${esc(d.name)}')">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+function loadDash(jsonStr) {
+  const d = JSON.parse(jsonStr);
+  Object.entries(d.config).forEach(([id, cfg]) => {
+    CHART_CFG[parseInt(id)] = cfg;
+    renderChart(parseInt(id));
+  });
+  toast(`✅ Dashboard "${d.name}" chargé !`, 'ok');
+}
+
+async function delDash(name) {
+  if (!confirm(`Supprimer "${name}" ?`)) return;
+  await fetch('/api/dashboard/delete', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name})
+  });
+  toast('🗑️ Supprimé', 'ok');
+  loadDashboardList();
+}
+
+// ── Badge text ────────────────────────────────────────────────────
+function badgeText(id, cfg) {
+  if (!cfg) return '';
+  if (cfg.x && cfg.y) return `${cfg.x} → ${cfg.y}`;
+  if (cfg.x) return cfg.x;
+  if (cfg.y) return cfg.y;
+  return cfg.chart_type || '';
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let _tt;
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${type}`;
+  clearTimeout(_tt);
+  _tt = setTimeout(() => el.className='toast', 3200);
+}
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── Smart auto-init from server-side analysis ───────────────────────────────
+// AUTO_CFG is injected by Flask — best configs chosen based on real data
+const AUTO_CFG = {{ auto_cfg | tojson }};
+
+function autoInit() {
+  const hasCfg = Object.keys(AUTO_CFG).length > 0;
+  if (hasCfg) {
+    // Use server-analyzed smart defaults
+    Object.entries(AUTO_CFG).forEach(([id, cfg]) => {
+      CHART_CFG[parseInt(id)] = cfg;
+      renderChart(parseInt(id));
+    });
+  } else if (CAT_COLS.length && NUM_COLS.length) {
+    // Fallback if no data analysis available
+    const cat0 = CAT_COLS[0], num0 = NUM_COLS[0];
+    const fallback = {
+      1:{chart_type:'area',x:cat0,y:num0},
+      2:{chart_type:'pie',x:cat0},
+      3:{chart_type:'line',x:cat0,y_cols:[num0]},
+      4:{chart_type:'scatter',x:num0,y:NUM_COLS[Math.min(1,NUM_COLS.length-1)]},
+      5:{chart_type:'histogram',y:num0},
+      6:{chart_type:'heatmap'},
+      7:{chart_type:'bar_h',x:cat0,y:num0},
+      8:{chart_type:'sum',y:num0},
+      9:{chart_type:'sunburst',y:num0},
+    };
+    for (let i=1;i<=9;i++){CHART_CFG[i]=fallback[i];renderChart(i);}
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Load saved dashboards on start
+  loadDashboardList();
+  // Auto-render all charts
+  autoInit();
+  // Keyboard: Escape closes settings
+  document.addEventListener('keydown', e => { if(e.key==='Escape') closeSettings(); });
+});
+</script>
+{% endif %}
+{% endblock %}

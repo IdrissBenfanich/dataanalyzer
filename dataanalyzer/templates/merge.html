@@ -1,0 +1,650 @@
+{% extends "base.html" %}
+{% block title %}Fusion & Nettoyage – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --dash-bg:#0D1117; --card-bg:#161B22; --card-bg2:#1C2333;
+  --border:rgba(255,255,255,.07); --accent:#00B4D8; --accent2:#0096C7;
+  --green:#10B981; --amber:#F59E0B; --red:#EF4444; --purple:#8B5CF6;
+  --text-1:#F1F5F9; --text-2:#94A3B8; --text-3:#475569;
+}
+body,*{ font-family:'DM Sans',sans-serif; }
+
+/* ── Layout: main + right sidebar ── */
+.merge-layout{ display:grid; grid-template-columns:1fr 320px; gap:18px; align-items:start; }
+@media(max-width:1100px){ .merge-layout{grid-template-columns:1fr;} .merge-sidebar{display:none;} }
+
+/* ── Cards ── */
+.m-card{ background:var(--card-bg);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px; }
+.m-card-title{ font-size:.88rem;font-weight:700;color:var(--text-1);margin-bottom:16px;display:flex;align-items:center;gap:8px; }
+.m-card-title i{ width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0; }
+
+/* ── Section steps ── */
+.step-header{
+  display:flex;align-items:center;gap:10px;padding:12px 16px;
+  background:var(--card-bg2);border:1px solid var(--border);border-radius:10px;
+  cursor:pointer;user-select:none;transition:border-color .2s;margin-bottom:2px;
+}
+.step-header:hover{border-color:rgba(0,180,216,.3);}
+.step-header.active{border-color:var(--accent);background:rgba(0,180,216,.06);}
+.step-num{ width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0; }
+.step-num.done{ background:var(--green);color:#fff; }
+.step-num.active{ background:var(--accent);color:#fff; }
+.step-num.idle{ background:rgba(255,255,255,.08);color:var(--text-3); }
+.step-title{ font-size:.88rem;font-weight:600;color:var(--text-1); }
+.step-sub{ font-size:.75rem;color:var(--text-3);margin-left:auto; }
+.step-body{ background:var(--card-bg2);border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;padding:16px 18px;margin-bottom:10px; }
+
+/* ── Buttons ── */
+.btn-m{ padding:9px 18px;border-radius:8px;font-size:.84rem;font-weight:600;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;border:none; }
+.btn-primary{ background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff; }
+.btn-primary:hover{ opacity:.88;transform:translateY(-1px); }
+.btn-ghost{ background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text-2); }
+.btn-ghost:hover{ background:rgba(255,255,255,.1);color:var(--text-1); }
+.btn-success{ background:linear-gradient(135deg,var(--green),#059669);color:#fff; }
+.btn-danger{ background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#FCA5A5; }
+.btn-sm{ padding:6px 12px;font-size:.78rem; }
+
+/* ── Form ── */
+.ff-label{ font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);margin-bottom:5px;display:block; }
+.ff-select{ width:100%;padding:8px 11px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:.84rem;outline:none;-webkit-appearance:none; }
+.ff-select:focus{ border-color:var(--accent); }
+.ff-select option{ background:#1C2333;color:var(--text-1); }
+.ff-select[multiple]{ min-height:80px;padding:4px 8px; }
+.ff-select[multiple] option:checked{ background:var(--accent); }
+
+/* ── Table pill ── */
+.tbl-pill{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:8px 14px;background:rgba(0,180,216,.08);
+  border:2px solid rgba(0,180,216,.2);border-radius:9px;
+  cursor:pointer;transition:all .18s;user-select:none;
+}
+.tbl-pill:hover{ border-color:rgba(0,180,216,.5);background:rgba(0,180,216,.14); }
+.tbl-pill.selected{ border-color:var(--accent);background:rgba(0,180,216,.2); }
+.tbl-pill span{ font-size:.84rem;font-weight:600;color:var(--text-1); }
+
+/* ── Column checkboxes ── */
+.col-grid{ display:flex;flex-wrap:wrap;gap:7px;margin-top:8px; }
+.col-chip{
+  padding:5px 12px;background:rgba(255,255,255,.05);
+  border:1px solid var(--border);border-radius:6px;
+  cursor:pointer;font-size:.78rem;color:var(--text-2);transition:all .15s;
+}
+.col-chip:hover{ background:rgba(255,255,255,.1); }
+.col-chip.selected{ background:rgba(0,180,216,.15);border-color:var(--accent);color:var(--accent);font-weight:600; }
+
+/* ── Clean option toggle ── */
+.clean-opt{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:rgba(0,0,0,.2);border:1px solid var(--border);
+  border-radius:8px;margin-bottom:7px;cursor:pointer;transition:border-color .15s;
+}
+.clean-opt:hover{ border-color:rgba(0,180,216,.3); }
+.clean-opt.active{ border-color:var(--green);background:rgba(16,185,129,.08); }
+.clean-opt span{ font-size:.84rem;color:var(--text-2); }
+.clean-opt span strong{ color:var(--text-1); }
+.toggle-sw{
+  width:36px;height:20px;border-radius:10px;background:rgba(255,255,255,.1);
+  position:relative;flex-shrink:0;transition:background .2s;
+}
+.toggle-sw::after{ content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s; }
+.clean-opt.active .toggle-sw{ background:var(--green); }
+.clean-opt.active .toggle-sw::after{ transform:translateX(16px); }
+
+/* ── Results table ── */
+.res-wrap{ overflow-x:auto;max-height:400px;overflow-y:auto;border-radius:8px; }
+.res-wrap::-webkit-scrollbar{ width:4px;height:4px; }
+.res-wrap::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.12);border-radius:2px; }
+.res-table{ width:100%;border-collapse:collapse;font-size:.8rem; }
+.res-table thead th{
+  position:sticky;top:0;z-index:2;
+  background:rgba(10,10,30,.97);color:var(--accent);
+  padding:8px 12px;border-bottom:1px solid rgba(0,180,216,.2);
+  text-align:left;white-space:nowrap;font-weight:700;
+}
+.res-table tbody td{ padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text-2);white-space:nowrap; }
+.res-table tbody tr:hover td{ background:rgba(255,255,255,.03); }
+.res-table tbody tr:nth-child(even) td{ background:rgba(255,255,255,.02); }
+
+/* ── Filter sidebar ── */
+.sb-filter{ background:var(--card-bg);border:1px solid var(--border);border-radius:14px;padding:18px;position:sticky;top:20px; }
+.sb-filter-title{ font-size:.82rem;font-weight:700;color:var(--text-1);margin-bottom:14px;display:flex;align-items:center;gap:7px; }
+.fil-group{ margin-bottom:14px; }
+.fil-name{ font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-3);margin-bottom:5px; }
+.fil-range{ display:flex;gap:8px;align-items:center;margin-bottom:6px; }
+.fil-inp{ flex:1;width:0;padding:6px 9px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:7px;color:var(--text-1);font-size:.8rem;outline:none; }
+.fil-inp:focus{ border-color:var(--accent); }
+.fil-sep{ color:var(--text-3);font-size:.8rem; }
+.fil-slider{ width:100%;accent-color:var(--accent);margin:4px 0; }
+.fil-cat-list{ display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto; }
+.fil-cat-list::-webkit-scrollbar{ width:3px; }
+.fil-cat-list::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.1); }
+.fil-cat-item{ display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:5px;cursor:pointer;transition:background .1s; }
+.fil-cat-item:hover{ background:rgba(255,255,255,.05); }
+.fil-cat-item input[type=checkbox]{ accent-color:var(--accent); }
+.fil-cat-item label{ font-size:.78rem;color:var(--text-2);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+
+/* ── Chart types ── */
+.chart-types{ display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px; }
+.ct-pill{
+  padding:6px 13px;background:rgba(255,255,255,.05);border:1px solid var(--border);
+  border-radius:7px;color:var(--text-2);font-size:.78rem;cursor:pointer;transition:all .15s;
+}
+.ct-pill:hover{ background:rgba(255,255,255,.1); }
+.ct-pill.active{ background:rgba(0,180,216,.15);border-color:var(--accent);color:var(--accent);font-weight:600; }
+
+/* ── Loader ── */
+.loader{ display:none;align-items:center;gap:8px;color:var(--text-3);font-size:.82rem;padding:8px 0; }
+.loader.on{ display:flex; }
+.spin-sm{ width:16px;height:16px;border:2px solid rgba(0,180,216,.2);border-top-color:var(--accent);border-radius:50%;animation:sp .65s linear infinite; }
+@keyframes sp{ to{transform:rotate(360deg);} }
+
+/* ── Badges ── */
+.badge-ok{ display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:.72rem;font-weight:600;background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.3); }
+.badge-info{ background:rgba(0,180,216,.15);color:#93c5fd;border:1px solid rgba(0,180,216,.3);display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:.72rem;font-weight:600; }
+
+/* ── Toast ── */
+.toast{ position:fixed;bottom:24px;right:24px;z-index:9999;padding:12px 20px;border-radius:10px;font-size:.82rem;font-weight:600;display:none;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,.6);animation:tin .25s ease; }
+.toast.show{display:flex;}.toast.ok{background:linear-gradient(135deg,#065F46,#10B981);color:#fff;}.toast.err{background:linear-gradient(135deg,#7F1D1D,#EF4444);color:#fff;}
+@keyframes tin{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+</style>
+{% endblock %}
+
+{% block sidebar_extra %}{% endblock %}
+
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+  <div>
+    <h1 style="font-size:1.35rem;font-weight:700;margin:0;display:flex;align-items:center;gap:10px;color:#F1F5F9;">
+      <span style="width:36px;height:36px;background:linear-gradient(135deg,#00B4D8,#0077B6);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fas fa-code-merge" style="color:#fff;font-size:.85rem;"></i>
+      </span>
+      Fusion et Nettoyage de Données
+    </h1>
+    <p style="font-size:.78rem;color:#64748B;margin:3px 0 0;">Combinez, nettoyez, filtrez et visualisez vos tables en temps réel</p>
+  </div>
+</div>
+
+{% if not has_db and not has_df %}
+<div class="m-card" style="text-align:center;padding:60px 20px;">
+  <i class="fas fa-database" style="font-size:3.5rem;color:rgba(0,180,216,.15);display:block;margin-bottom:16px;"></i>
+  <h3 style="color:#94A3B8;margin-bottom:8px;">Aucune donnée disponible</h3>
+  <p style="color:#475569;font-size:.85rem;margin-bottom:20px;">Importez un fichier CSV, Excel ou Access depuis la page Accueil pour utiliser la fusion.</p>
+  <a href="{{ url_for('home.home') }}" class="btn-m btn-primary" style="text-decoration:none;">
+    <i class="fas fa-upload"></i> Aller à l'accueil
+  </a>
+</div>
+
+{% else %}
+
+<div class="merge-layout">
+
+  <!-- ══ MAIN COLUMN ══ -->
+  <div>
+
+    <!-- ── STEP 1: Select source ── -->
+    <div class="step-header active" id="sh1" onclick="toggleStep(1)">
+      <div class="step-num active" id="sn1">1</div>
+      <div>
+        <div class="step-title">Sélection de la source de données</div>
+      </div>
+      <span class="step-sub" id="ss1">En attente</span>
+    </div>
+    <div class="step-body" id="sb1">
+      {% if has_db %}
+      <!-- Access DB mode -->
+      <div style="margin-bottom:14px;">
+        <label class="ff-label">Tables disponibles — cliquez pour sélectionner</label>
+        <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;" id="tablesPills">
+          {% for t in tables %}
+          <div class="tbl-pill" data-table="{{ t }}" onclick="toggleTable(this)">
+            <i class="fas fa-table" style="color:#00B4D8;font-size:.75rem;"></i>
+            <span>{{ t }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Column selectors per table (populated dynamically) -->
+      <div id="tableColSelectors"></div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn-m btn-primary" onclick="combineDB()"><i class="fas fa-object-group"></i> Combiner les tables</button>
+        <button class="btn-m btn-ghost btn-sm" onclick="selectAllCols()">Tout sélectionner</button>
+      </div>
+      {% endif %}
+
+      {% if has_df %}
+      {% if has_db %}<div style="border-top:1px solid var(--border);margin:16px 0;padding-top:14px;"><span style="font-size:.75rem;color:#475569;">— ou utiliser le dataset déjà chargé —</span></div>{% endif %}
+      <div>
+        <label class="ff-label">Dataset CSV/Excel chargé</label>
+        <div id="dfColSelector" style="margin-top:8px;">
+          <div class="ff-label" style="margin-bottom:6px;">Colonnes à inclure</div>
+          <div id="dfCols" class="col-grid"></div>
+        </div>
+        <button class="btn-m btn-ghost" style="margin-top:12px;" onclick="combineDF()">
+          <i class="fas fa-file-import"></i> Utiliser ce dataset
+        </button>
+      </div>
+      {% endif %}
+
+      <div class="loader" id="combine-loader"><div class="spin-sm"></div> Chargement des données…</div>
+    </div>
+
+    <!-- ── STEP 2: Clean ── -->
+    <div class="step-header" id="sh2" onclick="toggleStep(2)" style="opacity:.5;pointer-events:none;">
+      <div class="step-num idle" id="sn2">2</div>
+      <div>
+        <div class="step-title">🧹 Nettoyage des données</div>
+      </div>
+      <span class="step-sub" id="ss2">Verrouillé</span>
+    </div>
+    <div class="step-body" id="sb2" style="display:none;">
+      <div id="clean-opts">
+        <div class="clean-opt" id="opt-dropna" onclick="toggleClean('dropna',this)">
+          <div><strong>Supprimer les valeurs manquantes</strong><br/><span style="font-size:.75rem;">Retire toutes les lignes avec des NA</span></div>
+          <div class="toggle-sw"></div>
+        </div>
+        <div class="clean-opt" id="opt-fillna" onclick="toggleClean('fillna',this)">
+          <div><strong>Remplacer par la moyenne</strong><br/><span style="font-size:.75rem;">Remplace les NA numériques par la moyenne de la colonne</span></div>
+          <div class="toggle-sw"></div>
+        </div>
+        <div class="clean-opt" id="opt-dropduplicates" onclick="toggleClean('dropduplicates',this)">
+          <div><strong>Supprimer les doublons</strong><br/><span style="font-size:.75rem;">Retire les lignes dupliquées</span></div>
+          <div class="toggle-sw"></div>
+        </div>
+        <div class="clean-opt" id="opt-normalize" onclick="toggleClean('normalize',this)">
+          <div><strong>Normaliser les colonnes numériques</strong><br/><span style="font-size:.75rem;">Min-Max normalisation [0, 1]</span></div>
+          <div class="toggle-sw"></div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <button class="btn-m btn-success" onclick="applyClean()"><i class="fas fa-check"></i> Appliquer le nettoyage</button>
+        <button class="btn-m btn-ghost btn-sm" onclick="resetClean()">Réinitialiser</button>
+      </div>
+      <div class="loader" id="clean-loader"><div class="spin-sm"></div> Nettoyage en cours…</div>
+    </div>
+
+    <!-- ── STEP 3: Visualize ── -->
+    <div class="step-header" id="sh3" onclick="toggleStep(3)" style="opacity:.5;pointer-events:none;">
+      <div class="step-num idle" id="sn3">3</div>
+      <div>
+        <div class="step-title">📈 Visualisation des données</div>
+      </div>
+      <span class="step-sub" id="ss3">Verrouillé</span>
+    </div>
+    <div class="step-body" id="sb3" style="display:none;">
+      <div class="chart-types" id="chartTypes">
+        <div class="ct-pill active" data-type="bar" onclick="selectChartType(this)"><i class="fas fa-chart-bar"></i> Barres</div>
+        <div class="ct-pill" data-type="scatter" onclick="selectChartType(this)"><i class="fas fa-circle-dot"></i> Nuage</div>
+        <div class="ct-pill" data-type="line" onclick="selectChartType(this)"><i class="fas fa-chart-line"></i> Lignes</div>
+        <div class="ct-pill" data-type="histogram" onclick="selectChartType(this)"><i class="fas fa-chart-column"></i> Histogramme</div>
+        <div class="ct-pill" data-type="box" onclick="selectChartType(this)"><i class="fas fa-box"></i> Boîte</div>
+        <div class="ct-pill" data-type="pie" onclick="selectChartType(this)"><i class="fas fa-chart-pie"></i> Camembert</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div><label class="ff-label">Axe X</label>
+          <select class="ff-select" id="chart-x"></select></div>
+        <div><label class="ff-label">Axe Y</label>
+          <select class="ff-select" id="chart-y"></select></div>
+      </div>
+      <button class="btn-m btn-primary" onclick="buildChart()"><i class="fas fa-play"></i> Générer le graphique</button>
+      <div class="loader" id="chart-loader"><div class="spin-sm"></div> Génération…</div>
+      <div id="chart-plot" style="margin-top:16px;background:rgba(0,0,0,.3);border-radius:10px;min-height:350px;display:none;"></div>
+    </div>
+
+    <!-- ── DATA TABLE ── -->
+    <div class="m-card" id="data-section" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <div class="m-card-title" style="margin:0;">
+          <i class="fas fa-table" style="background:rgba(0,180,216,.15);color:#00B4D8;"></i>
+          Données fusionnées
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span class="badge-info" id="row-badge">0 lignes</span>
+          <a href="/api/merge/export" class="btn-m btn-success btn-sm" style="text-decoration:none;">
+            <i class="fas fa-download"></i> Exporter CSV
+          </a>
+        </div>
+      </div>
+      <div class="res-wrap" id="data-table-wrap">
+        <table class="res-table" id="data-table">
+          <thead id="data-thead"></thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+      <div id="trunc-note" style="font-size:.72rem;color:#475569;margin-top:6px;display:none;"></div>
+    </div>
+
+  </div><!-- end main col -->
+
+  <!-- ══ SIDEBAR: Filters ══ -->
+  <div class="merge-sidebar">
+    <div class="sb-filter" id="filter-sidebar" style="display:none;">
+      <div class="sb-filter-title"><i class="fas fa-sliders-h" style="color:#F59E0B;"></i> Filtres</div>
+
+      <div id="filter-num-section"></div>
+      <div id="filter-cat-section"></div>
+
+      <div style="display:flex;gap:7px;margin-top:14px;">
+        <button class="btn-m btn-primary btn-sm" style="flex:1;" onclick="applyFilters()"><i class="fas fa-filter"></i> Appliquer</button>
+        <button class="btn-m btn-ghost btn-sm" onclick="resetFilters()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="loader" id="filter-loader"><div class="spin-sm"></div></div>
+    </div>
+  </div>
+
+</div><!-- end merge-layout -->
+{% endif %}
+
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+// ── State ──────────────────────────────────────────────────────────
+let currentData     = null;   // {columns, rows, total, num_cols, cat_cols}
+let cleanOpts       = {};     // {dropna: bool, ...}
+let selectedChartType = 'bar';
+let filterStats     = null;   // {num: {...}, cat: {...}}
+let numFilterState  = {};
+let catFilterState  = {};
+let tableColsCache  = {};     // table → [cols]
+
+// ── Helpers ───────────────────────────────────────────────────────
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(url, body=null, method='POST') {
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let _tt;
+function toast(msg, ok=true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${ok?'ok':'err'}`;
+  clearTimeout(_tt); _tt = setTimeout(()=>el.className='toast', 3200);
+}
+
+// ── Step management ───────────────────────────────────────────────
+function unlockStep(n) {
+  const sh = document.getElementById('sh'+n);
+  const sn = document.getElementById('sn'+n);
+  sh.style.opacity = '1'; sh.style.pointerEvents = '';
+  sn.className = 'step-num active';
+}
+function markDone(n, sub) {
+  document.getElementById('sn'+n).className = 'step-num done';
+  document.getElementById('sn'+n).innerHTML = '<i class="fas fa-check" style="font-size:.65rem;"></i>';
+  if (sub) document.getElementById('ss'+n).textContent = sub;
+}
+function toggleStep(n) {
+  const body = document.getElementById('sb'+n);
+  body.style.display = body.style.display === 'none' ? 'block' : 'none';
+  document.getElementById('sh'+n).classList.toggle('active', body.style.display !== 'none');
+}
+
+// ── Table selection (Access DB) ───────────────────────────────────
+async function toggleTable(pill) {
+  pill.classList.toggle('selected');
+  const selectedTables = Array.from(document.querySelectorAll('.tbl-pill.selected')).map(p=>p.dataset.table);
+
+  // Fetch columns for newly selected tables
+  const needed = selectedTables.filter(t => !tableColsCache[t]);
+  if (needed.length > 0) {
+    const d = await api('/api/merge/tables_info', {tables: needed});
+    if (!d.error) Object.assign(tableColsCache, d);
+  }
+  renderTableColSelectors(selectedTables);
+}
+
+function renderTableColSelectors(tables) {
+  const box = document.getElementById('tableColSelectors');
+  box.innerHTML = tables.map(tbl => {
+    const cols = tableColsCache[tbl] || [];
+    return `<div style="margin-bottom:14px;padding:12px;background:rgba(0,0,0,.2);border-radius:9px;border:1px solid var(--border);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:.82rem;font-weight:700;color:#F1F5F9;">${esc(tbl)}</span>
+        <button class="btn-m btn-ghost btn-sm" onclick="toggleAllCols('${esc(tbl)}')">Tout</button>
+      </div>
+      <div class="col-grid" id="cols_${esc(tbl)}">
+        ${cols.map(c=>`<div class="col-chip selected" data-col="${esc(c)}" data-table="${esc(tbl)}" onclick="this.classList.toggle('selected')">${esc(c)}</div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleAllCols(tbl) {
+  const chips = document.querySelectorAll(`#cols_${CSS.escape(tbl)} .col-chip`);
+  const allSel = Array.from(chips).every(c=>c.classList.contains('selected'));
+  chips.forEach(c=>c.classList.toggle('selected', !allSel));
+}
+
+function selectAllCols() {
+  document.querySelectorAll('.col-chip').forEach(c=>c.classList.add('selected'));
+}
+
+// ── Load DF columns ───────────────────────────────────────────────
+async function loadDFCols() {
+  const d = await api('/api/merge/combine', {source:'df', columns:[]});
+  if (d.error || !d.columns) return;
+  const box = document.getElementById('dfCols');
+  box.innerHTML = d.columns.map(c=>
+    `<div class="col-chip selected" data-col="${esc(c)}" onclick="this.classList.toggle('selected')">${esc(c)}</div>`
+  ).join('');
+}
+
+// ── Combine DB ────────────────────────────────────────────────────
+async function combineDB() {
+  const tables = Array.from(document.querySelectorAll('.tbl-pill.selected')).map(p=>p.dataset.table);
+  if (!tables.length) { toast('❌ Sélectionnez au moins une table', false); return; }
+
+  const selections = {};
+  tables.forEach(tbl => {
+    const chips = document.querySelectorAll(`#cols_${CSS.escape(tbl)} .col-chip.selected`);
+    selections[tbl] = Array.from(chips).map(c=>c.dataset.col);
+  });
+
+  document.getElementById('combine-loader').classList.add('on');
+  const d = await api('/api/merge/combine', {source:'db', selections});
+  document.getElementById('combine-loader').classList.remove('on');
+
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  onDataLoaded(d, tables.join(', '));
+}
+
+// ── Combine DF ────────────────────────────────────────────────────
+async function combineDF() {
+  const cols = Array.from(document.querySelectorAll('#dfCols .col-chip.selected')).map(c=>c.dataset.col);
+  document.getElementById('combine-loader').classList.add('on');
+  const d = await api('/api/merge/combine', {source:'df', columns:cols});
+  document.getElementById('combine-loader').classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  onDataLoaded(d, 'Dataset CSV/Excel');
+}
+
+function onDataLoaded(d, label) {
+  currentData = d;
+  renderTable(d);
+  updateChartSelects(d);
+  markDone(1, `${d.total} lignes · ${d.columns.length} col`);
+  unlockStep(2); unlockStep(3);
+  document.getElementById('sb2').style.display = 'block';
+  document.getElementById('sh2').classList.add('active');
+  document.getElementById('data-section').style.display = 'block';
+  loadFilterStats();
+  toast(`✅ ${label} — ${d.total} lignes chargées`, true);
+}
+
+// ── Render table ──────────────────────────────────────────────────
+function renderTable(d) {
+  const thead = document.getElementById('data-thead');
+  const tbody = document.getElementById('data-tbody');
+  const note  = document.getElementById('trunc-note');
+  const badge = document.getElementById('row-badge');
+
+  thead.innerHTML = `<tr>${d.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>`;
+  tbody.innerHTML = d.rows.map(row=>
+    `<tr>${row.map(v=>`<td>${esc(v===null||v===undefined?'—':String(v))}</td>`).join('')}</tr>`
+  ).join('');
+
+  badge.textContent = `${d.total} lignes`;
+  note.style.display = d.total > d.shown ? 'block' : 'none';
+  if (d.total > d.shown)
+    note.textContent = `Affichage des ${d.shown} premières lignes sur ${d.total}.`;
+}
+
+// ── Clean ─────────────────────────────────────────────────────────
+function toggleClean(key, el) {
+  el.classList.toggle('active');
+  cleanOpts[key] = el.classList.contains('active');
+}
+
+async function applyClean() {
+  if (!Object.values(cleanOpts).some(Boolean)) {
+    toast('Sélectionnez au moins une option', false); return;
+  }
+  document.getElementById('clean-loader').classList.add('on');
+  const d = await api('/api/merge/clean', cleanOpts);
+  document.getElementById('clean-loader').classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  currentData = d;
+  renderTable(d);
+  updateChartSelects(d);
+  markDone(2, `${d.total} lignes après nettoyage`);
+  loadFilterStats();
+  toast(`✅ Nettoyage appliqué — ${d.total} lignes`, true);
+}
+
+function resetClean() {
+  cleanOpts = {};
+  document.querySelectorAll('.clean-opt').forEach(el=>el.classList.remove('active'));
+}
+
+// ── Filter stats + sidebar ────────────────────────────────────────
+async function loadFilterStats() {
+  const d = await api('/api/merge/stats', null, 'GET');
+  if (d.error) return;
+  filterStats = d;
+  numFilterState = {};
+  catFilterState = {};
+  Object.keys(d.num).forEach(c=>{ numFilterState[c]=[d.num[c].min, d.num[c].max]; });
+  renderFilterSidebar(d);
+  document.getElementById('filter-sidebar').style.display = 'block';
+}
+
+function renderFilterSidebar(d) {
+  // Numeric filters
+  const numBox = document.getElementById('filter-num-section');
+  numBox.innerHTML = Object.entries(d.num).map(([col, rng]) => `
+    <div class="fil-group">
+      <div class="fil-name">${esc(col)}</div>
+      <div class="fil-range">
+        <input class="fil-inp" type="number" id="fn_min_${esc(col)}" value="${rng.min}" step="any"
+               onchange="numFilterState[${JSON.stringify(col)}][0]=parseFloat(this.value)"/>
+        <span class="fil-sep">—</span>
+        <input class="fil-inp" type="number" id="fn_max_${esc(col)}" value="${rng.max}" step="any"
+               onchange="numFilterState[${JSON.stringify(col)}][1]=parseFloat(this.value)"/>
+      </div>
+    </div>`).join('');
+
+  // Categorical filters
+  const catBox = document.getElementById('filter-cat-section');
+  catBox.innerHTML = Object.entries(d.cat).slice(0,5).map(([col, vals]) => `
+    <div class="fil-group">
+      <div class="fil-name">${esc(col)}</div>
+      <div class="fil-cat-list">
+        ${vals.slice(0,20).map(v=>`
+          <div class="fil-cat-item">
+            <input type="checkbox" id="fc_${esc(col)}_${esc(v)}" checked
+                   onchange="if(!catFilterState[${JSON.stringify(col)}])catFilterState[${JSON.stringify(col)}]=new Set(${JSON.stringify(vals)});catFilterState[${JSON.stringify(col)}][this.checked?'add':'delete'](${JSON.stringify(v)})"/>
+            <label for="fc_${esc(col)}_${esc(v)}">${esc(v)}</label>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  // Init cat state
+  Object.keys(d.cat).forEach(c=>{ catFilterState[c] = new Set(d.cat[c]); });
+}
+
+async function applyFilters() {
+  document.getElementById('filter-loader').classList.add('on');
+  const cat_filters = {};
+  Object.entries(catFilterState).forEach(([col, set]) => {
+    if (set.size < (filterStats?.cat?.[col]?.length || 999))
+      cat_filters[col] = Array.from(set);
+  });
+  const d = await api('/api/merge/filter', {
+    cat_filters,
+    num_filters: numFilterState,
+  });
+  document.getElementById('filter-loader').classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  currentData = d;
+  renderTable(d);
+  updateChartSelects(d);
+  toast(`✅ Filtres appliqués — ${d.total} lignes`, true);
+}
+
+function resetFilters() {
+  if (!filterStats) return;
+  // Reset num
+  Object.entries(filterStats.num).forEach(([col, rng]) => {
+    numFilterState[col] = [rng.min, rng.max];
+    const mn = document.getElementById(`fn_min_${col}`);
+    const mx = document.getElementById(`fn_max_${col}`);
+    if (mn) mn.value = rng.min;
+    if (mx) mx.value = rng.max;
+  });
+  // Reset cat
+  Object.keys(filterStats.cat).forEach(c => {
+    catFilterState[c] = new Set(filterStats.cat[c]);
+    document.querySelectorAll(`[id^="fc_${c}_"]`).forEach(el=>el.checked=true);
+  });
+  applyFilters();
+}
+
+// ── Chart ─────────────────────────────────────────────────────────
+function updateChartSelects(d) {
+  const xSel = document.getElementById('chart-x');
+  const ySel = document.getElementById('chart-y');
+  xSel.innerHTML = d.columns.map(c=>`<option>${esc(c)}</option>`).join('');
+  ySel.innerHTML = d.num_cols.map(c=>`<option>${esc(c)}</option>`).join('');
+}
+
+function selectChartType(el) {
+  document.querySelectorAll('.ct-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  selectedChartType = el.dataset.type;
+  // hide Y for histogram/pie
+  const noY = ['histogram','pie'].includes(selectedChartType);
+  document.querySelector('[for="chart-y"]')?.parentElement?.style?.setProperty('display', noY?'none':'block');
+}
+
+async function buildChart() {
+  const x = document.getElementById('chart-x').value;
+  const y = document.getElementById('chart-y').value;
+  document.getElementById('chart-loader').classList.add('on');
+  const d = await api('/api/merge/chart', {type: selectedChartType, x, y});
+  document.getElementById('chart-loader').classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+
+  const plot = document.getElementById('chart-plot');
+  plot.style.display = 'block';
+  Plotly.react(plot, d.data, d.layout, {responsive:true, displayModeBar:false});
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  {% if has_df %}loadDFCols();{% endif %}
+});
+</script>
+{% endblock %}

@@ -1,0 +1,543 @@
+{% extends "base.html" %}
+{% block title %}Agent NL→SQL – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  /* ── Palette & variables ── */
+  :root{
+    --accent:#10b981; --accent2:#3b82f6;
+    --card-bg:rgba(255,255,255,.06); --border:rgba(255,255,255,.10);
+  }
+
+  /* ── Model badge ── */
+  .model-badge{display:flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);border-radius:20px;font-size:.78rem;}
+  .model-dot{width:7px;height:7px;background:#10b981;border-radius:50%;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+  /* ── KPI strip ── */
+  .kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:22px;}
+  .kpi{background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;}
+  .kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#10b981,#3b82f6);}
+  .kpi-lbl{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.35);margin-bottom:5px;}
+  .kpi-val{font-size:1.7rem;font-weight:800;color:#fff;line-height:1;}
+
+  /* ── Quick questions ── */
+  .quick-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;}
+  .quick-btn{padding:7px 14px;background:rgba(59,130,246,.10);border:1px solid rgba(59,130,246,.25);border-radius:20px;color:#93c5fd;font-size:.78rem;cursor:pointer;transition:all .18s;}
+  .quick-btn:hover{background:rgba(59,130,246,.25);border-color:rgba(59,130,246,.5);color:#fff;}
+
+  /* ── Question bar ── */
+  .question-bar{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;transition:border-color .2s;}
+  .question-bar:focus-within{border-color:var(--accent2);}
+  .q-input{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:.95rem;padding:4px 0;}
+  .q-input::placeholder{color:rgba(255,255,255,.25);}
+  .btn-run{padding:10px 22px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;font-weight:700;font-size:.88rem;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:7px;white-space:nowrap;}
+  .btn-run:hover{opacity:.88;transform:translateY(-1px);}
+  .btn-run:disabled{opacity:.45;cursor:wait;transform:none;}
+  .run-spinner{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:_sp .6s linear infinite;}
+  .btn-run.loading .run-spinner{display:inline-block;}
+  .btn-run.loading .run-icon{display:none;}
+  @keyframes _sp{to{transform:rotate(360deg);}}
+
+  /* ── Thinking indicator ── */
+  .thinking-row{display:none;align-items:center;gap:10px;padding:14px 0;color:rgba(255,255,255,.4);font-size:.83rem;}
+  .dot-flash{display:inline-flex;gap:4px;}
+  .dot-flash span{width:6px;height:6px;border-radius:50%;background:#10b981;animation:df 1.2s infinite;}
+  .dot-flash span:nth-child(2){animation-delay:.2s;}
+  .dot-flash span:nth-child(3){animation-delay:.4s;}
+  @keyframes df{0%,80%,100%{opacity:.2;}40%{opacity:1;}}
+
+  /* ── Result card ── */
+  .result-card{background:rgba(8,8,24,.65);border:1px solid rgba(255,255,255,.10);border-radius:14px;overflow:hidden;margin-top:20px;}
+  .result-header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,.07);flex-wrap:wrap;gap:8px;}
+  .result-meta{display:flex;gap:10px;flex-wrap:wrap;}
+  .meta-badge{font-size:.72rem;padding:3px 10px;border-radius:6px;font-weight:600;display:flex;align-items:center;gap:4px;}
+  .mb-time{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.3);}
+  .mb-rows{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
+  .mb-tok{background:rgba(139,92,246,.15);color:#c4b5fd;border:1px solid rgba(139,92,246,.3);}
+  .mb-err{background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+  .sql-block{margin:0;padding:14px 18px;font-size:.82rem;line-height:1.6;background:rgba(0,0,0,.5)!important;border-bottom:1px solid rgba(255,255,255,.07);max-height:160px;overflow-y:auto;}
+
+  /* ── Results table ── */
+  .res-table-wrap{overflow-x:auto;max-height:380px;overflow-y:auto;}
+  .res-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  .res-table thead th{position:sticky;top:0;z-index:2;background:rgba(15,15,40,.97);color:var(--accent2);padding:9px 14px;border-bottom:1px solid rgba(255,255,255,.10);text-align:left;white-space:nowrap;font-weight:700;}
+  .res-table tbody td{padding:7px 14px;border-bottom:1px solid rgba(255,255,255,.05);color:#d1d5db;white-space:nowrap;}
+  .res-table tbody tr:hover td{background:rgba(255,255,255,.04);}
+  .res-table tbody tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+  .null-val{color:rgba(255,255,255,.2);font-style:italic;font-size:.75rem;}
+
+  /* ── SQL editor ── */
+  .sql-editor{width:100%;min-height:90px;padding:12px 14px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.10);border-radius:10px;color:#a5f3fc;font-family:'Courier New',monospace;font-size:.83rem;outline:none;resize:vertical;line-height:1.6;transition:border-color .15s;}
+  .sql-editor:focus{border-color:var(--accent2);}
+
+  /* ── Buttons ── */
+  .btn-exec-raw{padding:9px 20px;background:rgba(59,130,246,.20);border:1px solid rgba(59,130,246,.40);color:#93c5fd;border-radius:9px;cursor:pointer;font-weight:700;font-size:.83rem;transition:all .15s;display:flex;align-items:center;gap:6px;}
+  .btn-exec-raw:hover{background:rgba(59,130,246,.35);color:#fff;}
+  .btn-danger-soft{padding:9px 16px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.20);color:#fca5a5;border-radius:9px;cursor:pointer;font-size:.8rem;}
+  .btn-danger-soft:hover{background:rgba(239,68,68,.18);}
+  .btn-muted{padding:9px 16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);color:rgba(255,255,255,.50);border-radius:9px;cursor:pointer;font-size:.8rem;}
+  .btn-muted:hover{background:rgba(255,255,255,.10);}
+
+  /* ── Tabs ── */
+  .tab-nav{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--border);}
+  .tab-btn{padding:9px 18px;background:transparent;border:none;color:rgba(255,255,255,.50);font-size:.88rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;border-radius:6px 6px 0 0;}
+  .tab-btn.active{color:#fff;border-bottom-color:var(--accent2);background:rgba(255,255,255,.06);}
+  .tab-pane{display:none;} .tab-pane.show{display:block;}
+
+  /* ── Schema ── */
+  .schema-block{font-family:'Courier New',monospace;font-size:.78rem;color:#94a3b8;line-height:1.8;white-space:pre-wrap;background:rgba(0,0,0,.40);border-radius:10px;padding:14px 16px;max-height:300px;overflow-y:auto;}
+
+  /* ── Sidebar (history + dataset) ── */
+  .sb-sec{border-bottom:1px solid rgba(255,255,255,.07);padding:10px 0;}
+  .sb-title{padding:10px 16px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.35);}
+  .sb-body{padding:4px 16px 12px;}
+  .hist-item{padding:12px;border-radius:10px;margin-bottom:8px;cursor:pointer;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);transition:all .15s;}
+  .hist-item:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);}
+  .hist-q{font-size:.83rem;color:rgba(255,255,255,.80);margin-bottom:4px;}
+  .hist-sql{font-size:.72rem;color:rgba(255,255,255,.30);font-family:monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .hist-meta{font-size:.68rem;color:rgba(255,255,255,.20);margin-top:4px;}
+
+  /* ── Empty & section heading ── */
+  .empty-state{text-align:center;padding:60px 20px;}
+  .empty-state i{font-size:3.5rem;color:rgba(255,255,255,.10);margin-bottom:14px;display:block;}
+  .empty-state h3{font-size:1.1rem;color:rgba(255,255,255,.40);margin-bottom:8px;}
+  .empty-state p{font-size:.85rem;color:rgba(255,255,255,.25);margin-bottom:24px;}
+  .section-heading{font-size:.75rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:14px;}
+
+  /* ── Toast ── */
+  .ai-toast{position:fixed;bottom:22px;right:22px;z-index:9999;padding:11px 18px;border-radius:10px;font-size:.82rem;font-weight:600;display:none;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);}
+</style>
+{% endblock %}
+
+
+{# ══ SIDEBAR ══ #}
+{% block sidebar_extra %}
+<div class="sb-sec">
+  <div class="sb-title">🤖 Modèle IA</div>
+  <div class="sb-body">
+    <div class="model-badge" style="margin-bottom:0;">
+      <div class="model-dot"></div>
+      <span style="color:#6ee7b7;font-size:.76rem;">LLaMA 3.3 70B · Groq</span>
+    </div>
+  </div>
+</div>
+
+{% if has_data %}
+<div class="sb-sec">
+  <div class="sb-title">📋 Dataset</div>
+  <div class="sb-body" style="font-size:.75rem;color:rgba(255,255,255,.50);line-height:2;">
+    <div>🗄️ Table : <strong style="color:#a5f3fc;">{{ table or 'dataset' }}</strong></div>
+    <div>📊 <strong style="color:#fff;">{{ rows }}</strong> lignes · <strong style="color:#fff;">{{ cols }}</strong> colonnes</div>
+    {% for col, typ in col_info.items() %}
+    <div style="font-size:.68rem;color:rgba(255,255,255,.30);">
+      {% if typ == 'numeric' %}<span style="color:#93c5fd;">🔢</span>
+      {% else %}<span style="color:#c4b5fd;">🏷️</span>{% endif %}
+      {{ col }}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="sb-sec">
+  <div class="sb-title">📜 Historique</div>
+  <div class="sb-body">
+    <div id="historyList">
+      <div style="font-size:.72rem;color:rgba(255,255,255,.20);">Aucune requête encore.</div>
+    </div>
+    <button onclick="clearHistory()"
+      style="width:100%;margin-top:8px;padding:6px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.25);color:#fca5a5;border-radius:7px;font-size:.72rem;cursor:pointer;">
+      <i class="fas fa-trash"></i> Vider l'historique
+    </button>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+
+{# ══ MAIN ══ #}
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+  <div>
+    <h1 style="font-size:1.35rem;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;">
+      <i class="fas fa-database" style="color:#10b981;"></i> Agent NL→SQL
+    </h1>
+    <p style="font-size:.78rem;color:rgba(255,255,255,.35);margin:4px 0 0;">
+      Posez une question en langage naturel —
+      <strong style="color:#10b981;">LLaMA 3.3 70B via Groq</strong>
+      génère et exécute la requête SQL
+    </p>
+  </div>
+  <div class="model-badge">
+    <div class="model-dot"></div>
+    <span style="color:#6ee7b7;font-size:.78rem;">llama-3.3-70b-versatile · Groq</span>
+  </div>
+</div>
+
+
+{% if not has_data %}
+{# ── No data loaded ── #}
+<div class="glass-card">
+  <div class="empty-state">
+    <i class="fas fa-database"></i>
+    <h3>Aucune donnée chargée</h3>
+    <p>Importez un fichier CSV ou Excel depuis la page Accueil pour interroger vos données.</p>
+    <a href="{{ url_for('home.home') }}"
+       style="display:inline-flex;align-items:center;gap:8px;padding:12px 24px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:10px;text-decoration:none;font-weight:700;">
+      <i class="fas fa-upload"></i> Aller à l'accueil
+    </a>
+  </div>
+</div>
+
+{% else %}
+{# ── Data loaded — main agent UI ── #}
+
+{# KPI strip #}
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="kpi-lbl">Table</div>
+    <div class="kpi-val" style="font-size:1.1rem;color:#a5f3fc;">{{ table or 'dataset' }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-lbl">Lignes</div>
+    <div class="kpi-val">{{ rows }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-lbl">Colonnes</div>
+    <div class="kpi-val">{{ cols }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-lbl">Modèle</div>
+    <div class="kpi-val" style="font-size:.75rem;color:#6ee7b7;">LLaMA<br/>Groq</div>
+  </div>
+</div>
+
+{# Quick questions #}
+<div class="section-heading">⚡ Questions rapides</div>
+<div class="quick-grid">
+  <button class="quick-btn" onclick="askQuick(this)">Combien de lignes au total ?</button>
+  <button class="quick-btn" onclick="askQuick(this)">Quelles sont les valeurs distinctes de chaque colonne ?</button>
+  <button class="quick-btn" onclick="askQuick(this)">Quelle est la moyenne de chaque colonne numérique ?</button>
+  <button class="quick-btn" onclick="askQuick(this)">Montre les 10 premières lignes</button>
+  <button class="quick-btn" onclick="askQuick(this)">Y a-t-il des valeurs nulles ?</button>
+  <button class="quick-btn" onclick="askQuick(this)">Quelle ligne a la valeur maximale ?</button>
+</div>
+
+{# Question input #}
+<div class="glass-card" style="padding:18px 20px;">
+  <div class="section-heading" style="margin-bottom:12px;">💬 Votre question</div>
+  <div class="question-bar">
+    <i class="fas fa-comment-dots" style="color:rgba(255,255,255,.2);font-size:1rem;"></i>
+    <input type="text" id="questionInput" class="q-input"
+           placeholder="Ex : Combien de lignes par catégorie ? Quel est le maximum de la colonne prix ?"
+           onkeydown="if(event.key==='Enter') runQuery()"/>
+    <button class="btn-run" id="runBtn" onclick="runQuery()">
+      <span class="run-icon"><i class="fas fa-play"></i> Exécuter</span>
+      <div class="run-spinner"></div>
+    </button>
+  </div>
+
+  <div class="thinking-row" id="thinkingRow">
+    <i class="fas fa-robot" style="color:#10b981;"></i>
+    LLaMA via Groq génère votre requête SQL…
+    <div class="dot-flash"><span></span><span></span><span></span></div>
+  </div>
+
+  <div id="resultArea"></div>
+</div>
+
+{# SQL editor + Schema tabs #}
+<div class="glass-card" style="padding:0;overflow:hidden;">
+  <div class="tab-nav" style="padding:14px 20px 0;border-bottom:1px solid rgba(255,255,255,.07);gap:4px;margin:0;">
+    <button class="tab-btn active" data-tab="tab-raw">
+      <i class="fas fa-code" style="margin-right:6px;"></i>SQL Manuel
+    </button>
+    <button class="tab-btn" data-tab="tab-schema">
+      <i class="fas fa-table" style="margin-right:6px;"></i>Schéma
+    </button>
+  </div>
+
+  <div id="tab-raw" class="tab-pane show" style="padding:18px 20px;">
+    <div style="font-size:.8rem;color:rgba(255,255,255,.40);margin-bottom:10px;">
+      <i class="fas fa-info-circle" style="color:#3b82f6;margin-right:5px;"></i>
+      Écrivez directement votre requête SQL et exécutez-la.
+    </div>
+    <textarea id="rawSqlInput" class="sql-editor"
+              placeholder="SELECT * FROM dataset LIMIT 10;"></textarea>
+    <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+      <button class="btn-exec-raw" onclick="execRaw()">
+        <i class="fas fa-play"></i> Exécuter SQL
+      </button>
+      <button class="btn-muted" onclick="formatSql()">
+        <i class="fas fa-magic"></i> Formater
+      </button>
+      <button class="btn-danger-soft" onclick="clearRaw()">
+        <i class="fas fa-times"></i> Effacer
+      </button>
+    </div>
+    <div id="rawResultArea" style="margin-top:14px;"></div>
+  </div>
+
+  <div id="tab-schema" class="tab-pane" style="padding:18px 20px;">
+    <div style="font-size:.8rem;color:rgba(255,255,255,.40);margin-bottom:10px;">
+      Structure de la table SQLite générée depuis votre dataset.
+    </div>
+    <pre class="schema-block">{{ schema or 'Chargement…' }}</pre>
+  </div>
+</div>
+
+{% endif %}
+
+<div class="ai-toast" id="aiToast"></div>
+{% endblock %}
+
+
+{% block extra_js %}
+{% if has_data %}
+<script>
+let queryHistory = [];
+
+/* ── Tabs ── */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('show'));
+    document.getElementById(btn.dataset.tab)?.classList.add('show');
+  });
+});
+
+/* ── Quick questions ── */
+function askQuick(btn) {
+  document.getElementById('questionInput').value = btn.textContent.trim();
+  runQuery();
+}
+
+/* ── Main query ── */
+async function runQuery() {
+  const q = document.getElementById('questionInput').value.trim();
+  if (!q) { showToast('Entrez une question', false); return; }
+
+  const btn = document.getElementById('runBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  document.getElementById('thinkingRow').style.display = 'flex';
+  document.getElementById('resultArea').innerHTML = '';
+
+  try {
+    const r = await fetch('/api/ai/query', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q}),
+    });
+    const d = await r.json();
+    document.getElementById('thinkingRow').style.display = 'none';
+
+    if (d.error && !d.sql) {
+      document.getElementById('resultArea').innerHTML = errorCard(d.error);
+    } else {
+      document.getElementById('resultArea').innerHTML = resultCard(d);
+      hljs.highlightAll();
+      if (!d.error) addToHistory(q, d);
+    }
+  } catch(e) {
+    document.getElementById('thinkingRow').style.display = 'none';
+    document.getElementById('resultArea').innerHTML = errorCard('Erreur réseau : ' + e.message);
+  }
+
+  btn.classList.remove('loading');
+  btn.disabled = false;
+}
+
+/* ── Raw SQL ── */
+async function execRaw() {
+  const sql = document.getElementById('rawSqlInput').value.trim();
+  if (!sql) { showToast('Requête vide', false); return; }
+
+  document.getElementById('rawResultArea').innerHTML =
+    '<div style="color:rgba(255,255,255,.3);font-size:.82rem;padding:10px 0;">⏳ Exécution…</div>';
+
+  try {
+    const r = await fetch('/api/ai/execute_raw', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sql}),
+    });
+    const d = await r.json();
+    document.getElementById('rawResultArea').innerHTML =
+      d.error ? errorCard(d.error) : tableCard(d);
+  } catch(e) {
+    document.getElementById('rawResultArea').innerHTML =
+      errorCard('Erreur réseau : ' + e.message);
+  }
+}
+
+function clearRaw() {
+  document.getElementById('rawSqlInput').value = '';
+  document.getElementById('rawResultArea').innerHTML = '';
+}
+
+function formatSql() {
+  const kw = ['SELECT','FROM','WHERE','GROUP BY','ORDER BY','HAVING','LIMIT',
+              'JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','ON','AND','OR',
+              'COUNT','SUM','AVG','MAX','MIN','DISTINCT','AS'];
+  let sql = document.getElementById('rawSqlInput').value;
+  kw.forEach(k => {
+    sql = sql.replace(new RegExp('\\b' + k + '\\b', 'gi'), '\n' + k);
+  });
+  document.getElementById('rawSqlInput').value = sql.trim();
+}
+
+/* ── History ── */
+function addToHistory(question, data) {
+  queryHistory.unshift({
+    question,
+    sql:  data.sql,
+    rows: data.row_count,
+    time: data.gen_time,
+    ts:   new Date().toLocaleTimeString(),
+  });
+  queryHistory = queryHistory.slice(0, 15);
+  renderHistory();
+}
+
+function renderHistory() {
+  const box = document.getElementById('historyList');
+  if (!queryHistory.length) {
+    box.innerHTML = '<div style="font-size:.72rem;color:rgba(255,255,255,.2);">Aucune requête encore.</div>';
+    return;
+  }
+  box.innerHTML = queryHistory.map((h, i) => `
+    <div class="hist-item" onclick="loadHistory(${i})">
+      <div class="hist-q">${esc(h.question)}</div>
+      <div class="hist-sql">${esc(h.sql || '')}</div>
+      <div class="hist-meta">${h.ts} · ${h.rows ?? '?'} ligne(s) · ${h.time}s</div>
+    </div>`).join('');
+}
+
+function loadHistory(idx) {
+  const h = queryHistory[idx];
+  document.getElementById('questionInput').value = h.question;
+  if (h.sql) document.getElementById('rawSqlInput').value = h.sql;
+}
+
+function clearHistory() {
+  queryHistory = [];
+  renderHistory();
+}
+
+/* ── HTML builders (identical to benchmarktest) ── */
+function resultCard(d) {
+  const timeBadge = `<div class="meta-badge mb-time"><i class="fas fa-bolt"></i> Génération ${d.gen_time}s</div>`;
+  const rowsBadge = d.row_count != null
+    ? `<div class="meta-badge mb-rows"><i class="fas fa-table"></i> ${d.row_count} ligne(s)</div>` : '';
+  const tokBadge  = d.tokens
+    ? `<div class="meta-badge mb-tok"><i class="fas fa-coins"></i> ${d.tokens} tokens</div>` : '';
+  const errBadge  = d.error
+    ? `<div class="meta-badge mb-err"><i class="fas fa-exclamation-circle"></i> Erreur SQL</div>` : '';
+
+  const copyBtn = `<button onclick="copySql(this)" data-sql="${esc(d.sql || '')}"
+    style="padding:4px 12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.25);color:#93c5fd;border-radius:6px;font-size:.72rem;cursor:pointer;">
+    <i class="fas fa-copy"></i> Copier SQL
+  </button>`;
+  const editBtn = `<button onclick="document.getElementById('rawSqlInput').value=${JSON.stringify(d.sql||'')}"
+    style="padding:4px 12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);color:rgba(255,255,255,.50);border-radius:6px;font-size:.72rem;cursor:pointer;">
+    <i class="fas fa-edit"></i> Modifier
+  </button>`;
+
+  const tableHtml = d.error
+    ? `<div style="padding:14px 18px;color:#fca5a5;font-size:.85rem;">
+         <i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i>${esc(d.error)}
+       </div>`
+    : (d.rows && d.rows.length
+        ? buildTable(d.columns, d.rows, d.row_count)
+        : `<div style="padding:14px 18px;color:rgba(255,255,255,.3);font-size:.85rem;">
+             <i class="fas fa-check-circle" style="color:#6ee7b7;margin-right:6px;"></i>
+             Requête exécutée — aucun résultat retourné.
+           </div>`);
+
+  return `<div class="result-card">
+    <div class="result-header">
+      <div style="font-size:.78rem;color:rgba(255,255,255,.50);">
+        <i class="fas fa-robot" style="color:#10b981;margin-right:5px;"></i>
+        Réponse de LLaMA 3.3 70B via Groq
+      </div>
+      <div class="result-meta">${timeBadge}${rowsBadge}${tokBadge}${errBadge}</div>
+    </div>
+    <pre class="sql-block"><code class="language-sql">${esc(d.sql || '')}</code></pre>
+    <div style="padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.05);display:flex;gap:8px;">
+      ${copyBtn}${editBtn}
+    </div>
+    ${tableHtml}
+  </div>`;
+}
+
+function tableCard(d) {
+  if (!d.columns || !d.rows) return '';
+  return `<div class="result-card">
+    <div class="result-header">
+      <div style="font-size:.78rem;color:rgba(255,255,255,.50);">Résultat</div>
+      <span style="font-size:.72rem;color:#6ee7b7;">${d.row_count} ligne(s) · ${d.elapsed_ms}ms</span>
+    </div>
+    ${buildTable(d.columns, d.rows, d.row_count)}
+  </div>`;
+}
+
+function buildTable(cols, rows, total) {
+  const heads = cols.map(c => `<th>${esc(String(c))}</th>`).join('');
+  const body  = rows.map(row =>
+    `<tr>${row.map(v =>
+      v === null || v === undefined
+        ? `<td><span class="null-val">NULL</span></td>`
+        : `<td>${esc(String(v))}</td>`
+    ).join('')}</tr>`
+  ).join('');
+  const truncNote = total > rows.length
+    ? `<div style="padding:8px 16px;font-size:.72rem;color:rgba(255,255,255,.25);border-top:1px solid rgba(255,255,255,.05);">
+        Affichage limité à ${rows.length} / ${total} lignes
+       </div>` : '';
+  return `<div class="res-table-wrap">
+    <table class="res-table">
+      <thead><tr>${heads}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  </div>${truncNote}`;
+}
+
+function errorCard(msg) {
+  return `<div class="result-card" style="border-color:rgba(239,68,68,.30);">
+    <div style="padding:14px 18px;color:#fca5a5;font-size:.85rem;display:flex;align-items:center;gap:8px;">
+      <i class="fas fa-exclamation-triangle"></i> ${esc(msg)}
+    </div>
+  </div>`;
+}
+
+function copySql(btn) {
+  navigator.clipboard.writeText(btn.dataset.sql)
+    .then(() => showToast('📋 SQL copié !', true))
+    .catch(() => showToast('❌ Copie échouée', false));
+}
+
+/* ── Toast ── */
+function showToast(message, ok=true) {
+  const el = document.getElementById('aiToast');
+  el.innerHTML = message;
+  el.style.display = 'flex';
+  el.style.background = ok ? 'rgba(16,185,129,.95)' : 'rgba(239,68,68,.95)';
+  el.style.color = '#fff';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.style.display = 'none', 2600);
+}
+
+/* ── Escape HTML ── */
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+</script>
+{% endif %}
+{% endblock %}

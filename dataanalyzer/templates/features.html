@@ -1,0 +1,981 @@
+{% extends "base.html" %}
+{% block title %}Outils Avancés – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --dash-bg:#0D1117;--card-bg:#161B22;--card-bg2:#1C2333;
+  --border:rgba(255,255,255,.07);--accent:#00B4D8;--accent2:#0096C7;
+  --green:#10B981;--red:#EF4444;--amber:#F59E0B;--purple:#8B5CF6;
+  --text-1:#F1F5F9;--text-2:#94A3B8;--text-3:#475569;
+}
+body,*{font-family:'DM Sans',sans-serif;}
+
+/* ── Tab system ── */
+.feat-tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:24px;flex-wrap:wrap;}
+.ft-btn{padding:11px 20px;background:transparent;border:none;color:var(--text-2);font-size:.85rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;display:flex;align-items:center;gap:7px;}
+.ft-btn:hover{color:var(--text-1);}
+.ft-btn.active{color:var(--text-1);border-bottom-color:var(--accent);}
+.ft-pane{display:none;}.ft-pane.show{display:block;}
+
+/* ── Cards ── */
+.feat-card{background:var(--card-bg);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:16px;}
+.feat-card-title{font-size:.95rem;font-weight:700;color:var(--text-1);margin-bottom:16px;display:flex;align-items:center;gap:9px;}
+.feat-card-title i{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0;}
+
+/* ── Form fields ── */
+.ff-group{margin-bottom:13px;}
+.ff-label{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);margin-bottom:5px;display:block;}
+.ff-input,.ff-select{width:100%;padding:9px 12px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:.86rem;outline:none;transition:border-color .15s;font-family:'DM Sans',sans-serif;}
+.ff-input:focus,.ff-select:focus{border-color:var(--accent);}
+.ff-select option{background:#1C2333;color:var(--text-1);}
+.ff-select[multiple]{min-height:80px;}.ff-select[multiple] option:checked{background:var(--accent);}
+.ff-textarea{width:100%;min-height:80px;padding:9px 12px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:.86rem;outline:none;resize:vertical;font-family:'DM Sans',sans-serif;}
+.ff-textarea:focus{border-color:var(--accent);}
+.ff-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ff-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* ── Buttons ── */
+.btn-feat{padding:9px 18px;border-radius:8px;font-size:.84rem;font-weight:600;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;border:none;}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
+.btn-primary:hover{opacity:.88;transform:translateY(-1px);}
+.btn-ghost{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text-2);}
+.btn-ghost:hover{background:rgba(255,255,255,.1);color:var(--text-1);}
+.btn-success{background:linear-gradient(135deg,var(--green),#059669);color:#fff;}
+.btn-danger{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#FCA5A5;}
+.btn-warning{background:linear-gradient(135deg,var(--amber),#D97706);color:#fff;}
+.btn-purple{background:linear-gradient(135deg,var(--purple),#7C3AED);color:#fff;}
+
+/* ── Result areas ── */
+.result-box{background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:10px;padding:16px;margin-top:14px;font-size:.84rem;color:var(--text-2);min-height:60px;}
+.result-box pre{font-family:'DM Mono',monospace;font-size:.78rem;color:#a5f3fc;white-space:pre-wrap;overflow-x:auto;}
+.result-box table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.result-box table th{background:rgba(0,180,216,.12);color:var(--accent);padding:7px 11px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;}
+.result-box table td{padding:5px 11px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text-2);}
+.result-box table tr:hover td{background:rgba(255,255,255,.03);}
+
+/* ── Markdown output ── */
+.md-out h1,.md-out h2,.md-out h3{color:var(--text-1);font-weight:600;margin:.9em 0 .4em;}
+.md-out h2{font-size:.98rem;border-bottom:1px solid var(--border);padding-bottom:.25em;}
+.md-out h3{font-size:.88rem;color:var(--accent);}
+.md-out ul,.md-out ol{padding-left:1.3em;margin:.4em 0;}
+.md-out li{margin:.18em 0;}
+.md-out strong{color:var(--text-1);}
+.md-out code{background:rgba(255,255,255,.1);border-radius:4px;padding:1px 5px;font-size:.8em;color:#c4b5fd;font-family:'DM Mono',monospace;}
+.md-out table{width:100%;border-collapse:collapse;font-size:.82rem;margin:.7em 0;}
+.md-out table th{background:rgba(0,180,216,.12);color:var(--accent);padding:6px 10px;border:1px solid var(--border);}
+.md-out table td{padding:5px 10px;border:1px solid rgba(255,255,255,.06);}
+
+/* ── Status badges ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:.72rem;font-weight:600;}
+.badge-ok    {background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
+.badge-err   {background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.badge-info  {background:rgba(0,180,216,.15);color:#93c5fd;border:1px solid rgba(0,180,216,.3);}
+.badge-warn  {background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.3);}
+.badge-purple{background:rgba(139,92,246,.15);color:#c4b5fd;border:1px solid rgba(139,92,246,.3);}
+
+/* ── Loader ── */
+.loader{display:none;align-items:center;gap:8px;color:var(--text-3);font-size:.82rem;padding:10px 0;}
+.loader.on{display:flex;}
+.spin-sm{width:16px;height:16px;border:2px solid rgba(0,180,216,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .65s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── Benchmark ── */
+.bm-card{background:var(--card-bg2);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:10px;transition:border-color .2s;}
+.bm-card:hover{border-color:rgba(0,180,216,.3);}
+.bm-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.bm-model{font-size:.9rem;font-weight:700;color:var(--text-1);}
+.bm-score{font-size:1.5rem;font-weight:800;font-family:'DM Mono',monospace;}
+.bm-q{padding:8px 12px;background:rgba(0,0,0,.25);border-radius:7px;margin-bottom:7px;}
+.bm-q-text{font-size:.78rem;color:var(--text-3);margin-bottom:5px;}
+.bm-sql{font-family:'DM Mono',monospace;font-size:.75rem;color:#a5f3fc;background:rgba(0,0,0,.4);padding:6px 9px;border-radius:5px;overflow-x:auto;}
+
+/* ── Anomalies ── */
+.anom-bar{height:8px;border-radius:4px;background:rgba(0,180,216,.3);margin:4px 0;}
+.anom-bar-fill{height:100%;border-radius:4px;background:var(--accent);transition:width .6s;}
+
+/* ── Versions ── */
+.ver-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--card-bg2);border:1px solid var(--border);border-radius:9px;margin-bottom:7px;transition:border-color .15s;}
+.ver-item:hover{border-color:rgba(0,180,216,.3);}
+
+/* ── Audit ── */
+.audit-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.79rem;}
+.audit-ts{color:var(--text-3);font-family:'DM Mono',monospace;font-size:.72rem;white-space:nowrap;}
+
+/* ── Prompts ── */
+.prompt-pill{padding:7px 14px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.25);border-radius:20px;color:#c4b5fd;font-size:.78rem;cursor:pointer;transition:all .18s;display:inline-block;margin:3px;}
+.prompt-pill:hover{background:rgba(139,92,246,.25);color:#fff;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;right:24px;z-index:9999;padding:12px 20px;border-radius:10px;font-size:.82rem;font-weight:600;display:none;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,.6);animation:tin .25s ease;}
+.toast.show{display:flex;}.toast.ok{background:linear-gradient(135deg,#065F46,#10B981);color:#fff;}.toast.err{background:linear-gradient(135deg,#7F1D1D,#EF4444);color:#fff;}
+@keyframes tin{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+  <div>
+    <h1 style="font-size:1.35rem;font-weight:700;margin:0;display:flex;align-items:center;gap:10px;color:#F1F5F9;">
+      <span style="width:36px;height:36px;background:linear-gradient(135deg,#8B5CF6,#7C3AED);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fas fa-rocket" style="color:#fff;font-size:.85rem;"></i>
+      </span>
+      Outils Avancés
+    </h1>
+    <p style="font-size:.78rem;color:#64748B;margin:3px 0 0;">15 fonctionnalités — Export, IA, ML, BDD, Benchmark et plus</p>
+  </div>
+</div>
+
+<!-- ══ MAIN TABS ══ -->
+<div class="feat-tabs">
+  <button class="ft-btn active" onclick="switchTab('t-export',this)"><i class="fas fa-file-export" style="color:#00B4D8;"></i> Export</button>
+  <button class="ft-btn" onclick="switchTab('t-db',this)"><i class="fas fa-database" style="color:#10B981;"></i> Connecteurs BDD</button>
+  <button class="ft-btn" onclick="switchTab('t-anomaly',this)"><i class="fas fa-exclamation-triangle" style="color:#F59E0B;"></i> Anomalies</button>
+  <button class="ft-btn" onclick="switchTab('t-prompts',this)"><i class="fas fa-magic" style="color:#8B5CF6;"></i> Prompts IA</button>
+  <button class="ft-btn" onclick="switchTab('t-versions',this)"><i class="fas fa-code-branch" style="color:#EC4899;"></i> Versions</button>
+  <button class="ft-btn" onclick="switchTab('t-audit',this)"><i class="fas fa-shield-alt" style="color:#06B6D4;"></i> Audit</button>
+  <button class="ft-btn" onclick="switchTab('t-nlfilter',this)"><i class="fas fa-filter" style="color:#F59E0B;"></i> Filtre NL</button>
+  <button class="ft-btn" onclick="switchTab('t-automl',this)"><i class="fas fa-brain" style="color:#EF4444;"></i> AutoML</button>
+  <button class="ft-btn" onclick="switchTab('t-embed',this)"><i class="fas fa-project-diagram" style="color:#7C3AED;"></i> Embeddings</button>
+  <button class="ft-btn" onclick="switchTab('t-api',this)"><i class="fas fa-plug" style="color:#10B981;"></i> API REST</button>
+  <button class="ft-btn" onclick="switchTab('t-bench',this)"><i class="fas fa-trophy" style="color:#FBB724;"></i> Benchmark LLM</button>
+</div>
+
+<!-- ══════════ 1. EXPORT ══════════ -->
+<div id="t-export" class="ft-pane show">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+    <!-- PDF -->
+    <div class="feat-card">
+      <div class="feat-card-title">
+        <i class="fas fa-file-pdf" style="background:rgba(239,68,68,.2);color:#EF4444;"></i>
+        Export PDF
+      </div>
+      <div class="ff-group"><label class="ff-label">Titre du rapport</label>
+        <input class="ff-input" id="pdf-title" value="Rapport DataAnalyzer" placeholder="Titre..."/></div>
+      <div class="ff-group"><label class="ff-label">Sections</label>
+        <select class="ff-select" id="pdf-sections" multiple>
+          <option value="overview" selected>Aperçu KPIs</option>
+          <option value="stats" selected>Statistiques</option>
+          <option value="sample" selected>Échantillon données</option>
+        </select></div>
+      <button class="btn-feat btn-danger" onclick="exportPDF()"><i class="fas fa-download"></i> Télécharger PDF</button>
+    </div>
+
+    <!-- PPTX -->
+    <div class="feat-card">
+      <div class="feat-card-title">
+        <i class="fas fa-file-powerpoint" style="background:rgba(245,158,11,.2);color:#F59E0B;"></i>
+        Export PowerPoint
+      </div>
+      <div class="ff-group"><label class="ff-label">Titre de la présentation</label>
+        <input class="ff-input" id="pptx-title" value="Dashboard DataAnalyzer" placeholder="Titre..."/></div>
+      <div style="background:rgba(0,180,216,.08);border:1px solid rgba(0,180,216,.2);border-radius:8px;padding:10px 13px;font-size:.78rem;color:#93c5fd;margin-bottom:14px;">
+        <i class="fas fa-info-circle" style="margin-right:5px;"></i>
+        Génère 4 slides : Couverture, KPIs, Statistiques, Top valeurs
+      </div>
+      <button class="btn-feat btn-warning" onclick="exportPPTX()"><i class="fas fa-download"></i> Télécharger PPTX</button>
+    </div>
+
+    <!-- Scheduled reports -->
+    <div class="feat-card" style="grid-column:span 2;">
+      <div class="feat-card-title">
+        <i class="fas fa-clock" style="background:rgba(16,185,129,.2);color:#10B981;"></i>
+        Rapports planifiés (Email automatique)
+      </div>
+      <div class="ff-row3">
+        <div class="ff-group"><label class="ff-label">Nom</label>
+          <input class="ff-input" id="sch-name" placeholder="Rapport hebdomadaire..."/></div>
+        <div class="ff-group"><label class="ff-label">Email destinataire</label>
+          <input class="ff-input" id="sch-email" type="email" placeholder="vous@email.com"/></div>
+        <div class="ff-group"><label class="ff-label">Fréquence</label>
+          <select class="ff-select" id="sch-freq">
+            <option value="daily">Quotidien</option>
+            <option value="weekly" selected>Hebdomadaire</option>
+            <option value="monthly">Mensuel</option>
+          </select></div>
+      </div>
+      <div class="ff-row">
+        <div class="ff-group"><label class="ff-label">Format</label>
+          <select class="ff-select" id="sch-fmt">
+            <option value="pdf">PDF</option>
+            <option value="pptx">PowerPoint</option>
+          </select></div>
+        <div style="display:flex;align-items:flex-end;padding-bottom:13px;">
+          <button class="btn-feat btn-success" onclick="createSchedule()"><i class="fas fa-plus"></i> Planifier</button>
+        </div>
+      </div>
+      <div id="schedules-list" style="margin-top:10px;"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ 2. DB CONNECTORS ══════════ -->
+<div id="t-db" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-database" style="background:rgba(16,185,129,.2);color:#10B981;"></i>
+      Connexion base de données
+    </div>
+    <div class="ff-group"><label class="ff-label">Type</label>
+      <select class="ff-select" id="db-type" onchange="toggleDBFields()">
+        <option value="sqlite">SQLite (fichier local)</option>
+        <option value="postgresql">PostgreSQL</option>
+        <option value="mysql">MySQL / MariaDB</option>
+      </select></div>
+    <div id="db-sqlite-fields">
+      <div class="ff-group"><label class="ff-label">Chemin du fichier .db</label>
+        <input class="ff-input" id="db-filepath" placeholder="C:\path\to\database.db"/></div>
+    </div>
+    <div id="db-remote-fields" style="display:none;">
+      <div class="ff-row">
+        <div class="ff-group"><label class="ff-label">Hôte</label>
+          <input class="ff-input" id="db-host" value="localhost"/></div>
+        <div class="ff-group"><label class="ff-label">Port</label>
+          <input class="ff-input" id="db-port" placeholder="5432 / 3306"/></div>
+      </div>
+      <div class="ff-row">
+        <div class="ff-group"><label class="ff-label">Base de données</label>
+          <input class="ff-input" id="db-name" placeholder="mydb"/></div>
+        <div class="ff-group"><label class="ff-label">Utilisateur</label>
+          <input class="ff-input" id="db-user" placeholder="postgres"/></div>
+      </div>
+      <div class="ff-group"><label class="ff-label">Mot de passe</label>
+        <input class="ff-input" id="db-pass" type="password" placeholder="••••••••"/></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button class="btn-feat btn-success" onclick="dbConnect()"><i class="fas fa-plug"></i> Connecter</button>
+    </div>
+    <div class="loader" id="db-loader"><div class="spin-sm"></div> Connexion en cours…</div>
+    <div id="db-result" class="result-box" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ══════════ 3. ANOMALIES ══════════ -->
+<div id="t-anomaly" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-exclamation-triangle" style="background:rgba(245,158,11,.2);color:#F59E0B;"></i>
+      Détection d'anomalies — IsolationForest
+    </div>
+    <div class="ff-row">
+      <div class="ff-group"><label class="ff-label">Taux de contamination (%)</label>
+        <input class="ff-input" id="anom-contam" type="number" min="1" max="20" value="5" step="1"/></div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:13px;">
+        <button class="btn-feat btn-warning" onclick="detectAnomalies()"><i class="fas fa-search"></i> Détecter les anomalies</button>
+      </div>
+    </div>
+    <div class="loader" id="anom-loader"><div class="spin-sm"></div> Analyse en cours…</div>
+    <div id="anom-result" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ══════════ 4. CUSTOM PROMPTS ══════════ -->
+<div id="t-prompts" class="ft-pane">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div class="feat-card">
+      <div class="feat-card-title">
+        <i class="fas fa-wand-magic-sparkles" style="background:rgba(139,92,246,.2);color:#8B5CF6;"></i>
+        Prompts prêts à l'emploi
+      </div>
+      <div id="builtin-prompts" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;"></div>
+      <div class="ff-group"><label class="ff-label">Langue</label>
+        <select class="ff-select" id="prompt-lang" style="width:auto;">
+          <option value="fr">🇫🇷 Français</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="ar">🇲🇦 Arabe</option>
+        </select></div>
+      <div class="loader" id="prompt-loader"><div class="spin-sm"></div> Génération…</div>
+      <div id="prompt-result" class="result-box md-out" style="display:none;margin-top:10px;"></div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-card-title">
+        <i class="fas fa-plus-circle" style="background:rgba(0,180,216,.2);color:#00B4D8;"></i>
+        Créer un prompt personnalisé
+      </div>
+      <div class="ff-group"><label class="ff-label">Nom du template</label>
+        <input class="ff-input" id="new-prompt-name" placeholder="Mon analyse spéciale…"/></div>
+      <div class="ff-group"><label class="ff-label">Prompt</label>
+        <textarea class="ff-textarea" id="new-prompt-text" rows="4" placeholder="Ex: Analyse les corrélations entre les colonnes numériques et identifie les 3 plus fortes…"></textarea></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-feat btn-primary" onclick="savePrompt()"><i class="fas fa-save"></i> Sauvegarder</button>
+        <button class="btn-feat btn-ghost" onclick="runCustomPrompt()"><i class="fas fa-play"></i> Exécuter</button>
+      </div>
+      <div id="custom-prompts-list" style="margin-top:12px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 5. VERSIONS ══════════ -->
+<div id="t-versions" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-code-branch" style="background:rgba(236,72,153,.2);color:#EC4899;"></i>
+      Versioning des datasets
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;align-items:flex-end;">
+      <div style="flex:1;" class="ff-group" style="margin:0">
+        <label class="ff-label">Nom de la version</label>
+        <input class="ff-input" id="ver-name" placeholder="v1.0 — données nettoyées…"/>
+      </div>
+      <button class="btn-feat btn-success" onclick="saveVersion()"><i class="fas fa-save"></i> Sauvegarder version</button>
+    </div>
+    <div id="versions-list"></div>
+  </div>
+</div>
+
+<!-- ══════════ 6. AUDIT ══════════ -->
+<div id="t-audit" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-shield-alt" style="background:rgba(6,182,212,.2);color:#06B6D4;"></i>
+      Journal d'audit — Traçabilité des actions
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;">
+      <button class="btn-feat btn-primary" onclick="loadAudit()"><i class="fas fa-sync"></i> Actualiser</button>
+      <button class="btn-feat btn-ghost" onclick="exportAudit()"><i class="fas fa-download"></i> Exporter CSV</button>
+    </div>
+    <div id="audit-log" class="result-box"></div>
+  </div>
+</div>
+
+<!-- ══════════ 7. NL FILTER ══════════ -->
+<div id="t-nlfilter" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-filter" style="background:rgba(245,158,11,.2);color:#F59E0B;"></i>
+      Filtre en Langage Naturel
+    </div>
+    <div style="background:rgba(0,180,216,.08);border:1px solid rgba(0,180,216,.2);border-radius:8px;padding:11px 14px;margin-bottom:14px;font-size:.82rem;color:#93c5fd;">
+      <i class="fas fa-lightbulb" style="margin-right:5px;"></i>
+      Tapez votre filtre en français ou anglais. LLaMA 3.3 70B le convertit en code pandas automatiquement.
+    </div>
+    <div class="ff-group">
+      <label class="ff-label">Instruction de filtre</label>
+      <input class="ff-input" id="nl-filter-input" placeholder="Ex: montre les lignes où les ventes sont supérieures à 1000 et la région est West…" onkeydown="if(event.key==='Enter') applyNLFilter()"/>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <span style="font-size:.75rem;color:#475569;">Exemples :</span>
+      <button class="btn-feat btn-ghost" style="padding:4px 10px;font-size:.74rem;" onclick="setNLFilter('les 20 premières lignes')">20 premières lignes</button>
+      <button class="btn-feat btn-ghost" style="padding:4px 10px;font-size:.74rem;" onclick="setNLFilter('les valeurs numériques supérieures à la moyenne')">valeurs > moyenne</button>
+      <button class="btn-feat btn-ghost" style="padding:4px 10px;font-size:.74rem;" onclick="setNLFilter('lignes sans valeurs nulles')">sans valeurs nulles</button>
+    </div>
+    <button class="btn-feat btn-primary" onclick="applyNLFilter()"><i class="fas fa-magic"></i> Appliquer le filtre</button>
+    <div class="loader" id="nlf-loader"><div class="spin-sm"></div> LLaMA convertit votre filtre…</div>
+    <div id="nlf-result" class="result-box" style="display:none;margin-top:12px;"></div>
+  </div>
+</div>
+
+<!-- ══════════ 8. AUTOML ══════════ -->
+<div id="t-automl" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-brain" style="background:rgba(239,68,68,.2);color:#EF4444;"></i>
+      AutoML — Comparaison automatique des modèles
+    </div>
+    <div class="ff-row">
+      <div class="ff-group"><label class="ff-label">Variable cible (Y)</label>
+        <select class="ff-select" id="aml-target">
+          {% if has_data %}
+          {% for col in all_cols %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+          {% endif %}
+        </select></div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:13px;">
+        <button class="btn-feat btn-danger" onclick="runAutoML()"><i class="fas fa-rocket"></i> Lancer AutoML</button>
+      </div>
+    </div>
+    <div class="loader" id="aml-loader"><div class="spin-sm"></div> Entraînement de 5-6 modèles en cours…</div>
+    <div id="aml-result" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ══════════ 9. EMBEDDINGS ══════════ -->
+<div id="t-embed" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-project-diagram" style="background:rgba(124,58,237,.2);color:#7C3AED;"></i>
+      Visualisation Embeddings 2D (PCA / UMAP)
+    </div>
+    <div class="ff-row3">
+      <div class="ff-group"><label class="ff-label">Méthode</label>
+        <select class="ff-select" id="emb-method">
+          <option value="pca">PCA (rapide)</option>
+          <option value="umap">UMAP (si installé)</option>
+        </select></div>
+      <div class="ff-group"><label class="ff-label">Couleur par colonne</label>
+        <select class="ff-select" id="emb-color">
+          <option value="">Aucune</option>
+          {% if has_data %}
+          {% for col in cat_cols %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+          {% endif %}
+        </select></div>
+      <div class="ff-group"><label class="ff-label">Max points</label>
+        <input class="ff-input" id="emb-maxrows" type="number" value="1000" min="100" max="5000"/></div>
+    </div>
+    <button class="btn-feat btn-purple" onclick="computeEmbeddings()"><i class="fas fa-circle-nodes"></i> Calculer les embeddings</button>
+    <div class="loader" id="emb-loader"><div class="spin-sm"></div> Calcul en cours…</div>
+    <div id="emb-plot" style="margin-top:16px;background:rgba(0,0,0,.35);border-radius:10px;min-height:400px;display:none;"></div>
+  </div>
+</div>
+
+<!-- ══════════ 10. API REST ══════════ -->
+<div id="t-api" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-plug" style="background:rgba(16,185,129,.2);color:#10B981;"></i>
+      API REST — Accès programmatique aux données
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div>
+        <div style="margin-bottom:12px;">
+          <div class="ff-label">Endpoint données</div>
+          <code style="font-family:'DM Mono',monospace;font-size:.78rem;color:#a5f3fc;background:rgba(0,0,0,.4);padding:8px 12px;border-radius:7px;display:block;">GET /api/rest/data?limit=100&amp;offset=0</code>
+        </div>
+        <div style="margin-bottom:12px;">
+          <div class="ff-label">Endpoint statistiques</div>
+          <code style="font-family:'DM Mono',monospace;font-size:.78rem;color:#a5f3fc;background:rgba(0,0,0,.4);padding:8px 12px;border-radius:7px;display:block;">GET /api/rest/stats</code>
+        </div>
+        <div class="ff-row">
+          <div class="ff-group"><label class="ff-label">Limit</label>
+            <input class="ff-input" id="api-limit" type="number" value="10" min="1" max="1000"/></div>
+          <div class="ff-group"><label class="ff-label">Offset</label>
+            <input class="ff-input" id="api-offset" type="number" value="0" min="0"/></div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-feat btn-success" onclick="testApi('data')"><i class="fas fa-play"></i> /data</button>
+          <button class="btn-feat btn-ghost" onclick="testApi('stats')"><i class="fas fa-chart-bar"></i> /stats</button>
+        </div>
+      </div>
+      <div>
+        <div class="ff-label">Réponse JSON</div>
+        <pre id="api-result" style="font-family:'DM Mono',monospace;font-size:.74rem;color:#a5f3fc;background:rgba(0,0,0,.4);padding:12px;border-radius:8px;overflow:auto;max-height:300px;white-space:pre-wrap;">// Cliquez sur un endpoint pour tester</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 11. BENCHMARK LLM ══════════ -->
+<div id="t-bench" class="ft-pane">
+  <div class="feat-card">
+    <div class="feat-card-title">
+      <i class="fas fa-trophy" style="background:rgba(251,183,36,.2);color:#FBB724;"></i>
+      Benchmark LLM SQL — Comparaison des modèles
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div>
+        <div class="ff-group"><label class="ff-label">Modèles à tester</label>
+          <select class="ff-select" id="bm-models" multiple>
+            <option value="llama-3.3-70b-versatile" selected>LLaMA 3.3 70B (Groq) ⭐</option>
+            <option value="llama-3.1-8b-instant" selected>LLaMA 3.1 8B (Groq)</option>
+            <option value="mixtral-8x7b-32768">Mixtral 8x7B (Groq)</option>
+            <option value="gemma2-9b-it">Gemma 2 9B (Groq)</option>
+          </select></div>
+        <div class="ff-group"><label class="ff-label">Questions de test</label>
+          <textarea class="ff-textarea" id="bm-questions" rows="5">Combien de lignes au total ?
+Quelle est la moyenne de chaque colonne numérique ?
+Quelles sont les valeurs distinctes de la première colonne ?
+Quelle ligne a la valeur maximale ?
+Montre les 5 premières lignes</textarea></div>
+        <button class="btn-feat btn-warning" onclick="runBenchmark()"><i class="fas fa-play"></i> Lancer le benchmark</button>
+        <div class="loader" id="bm-loader"><div class="spin-sm"></div> Benchmark en cours… (peut prendre 30s)</div>
+      </div>
+      <div id="bm-result"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+marked.setOptions({breaks:true, gfm:true});
+
+// ── Tab switcher ──────────────────────────────────────────────────
+function switchTab(id, btn) {
+  document.querySelectorAll('.ft-pane').forEach(p => p.classList.remove('show'));
+  document.querySelectorAll('.ft-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('show');
+  btn.classList.add('active');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let _tt;
+function toast(msg, ok=true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${ok?'ok':'err'}`;
+  clearTimeout(_tt); _tt = setTimeout(()=>el.className='toast', 3200);
+}
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── Generic fetch ─────────────────────────────────────────────────
+async function api(url, body=null, method='POST') {
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+// ══════════ EXPORT ════════════════════════════════════════════════
+async function exportPDF() {
+  const sections = Array.from(document.getElementById('pdf-sections').selectedOptions).map(o=>o.value);
+  toast('⏳ Génération PDF…', true);
+  const r = await fetch('/api/export/pdf', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({title: document.getElementById('pdf-title').value, sections})
+  });
+  if (!r.ok) { toast('❌ Erreur PDF', false); return; }
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `rapport_${new Date().toISOString().slice(0,10)}.pdf`;
+  a.click(); toast('✅ PDF téléchargé !', true);
+}
+
+async function exportPPTX() {
+  toast('⏳ Génération PPTX…', true);
+  const r = await fetch('/api/export/pptx', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({title: document.getElementById('pptx-title').value})
+  });
+  if (!r.ok) { toast('❌ Erreur PPTX', false); return; }
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `dashboard_${new Date().toISOString().slice(0,10)}.pptx`;
+  a.click(); toast('✅ PowerPoint téléchargé !', true);
+}
+
+async function createSchedule() {
+  const d = await api('/api/export/schedule', {
+    name:   document.getElementById('sch-name').value,
+    email:  document.getElementById('sch-email').value,
+    freq:   document.getElementById('sch-freq').value,
+    format: document.getElementById('sch-fmt').value,
+  });
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  toast('✅ Rapport planifié !', true);
+  renderSchedules(d.schedules);
+}
+
+function renderSchedules(list) {
+  const box = document.getElementById('schedules-list');
+  if (!list || !list.length) { box.innerHTML = '<div style="color:#475569;font-size:.8rem;">Aucun rapport planifié.</div>'; return; }
+  box.innerHTML = list.map(s => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:rgba(0,0,0,.2);border-radius:8px;margin-bottom:6px;">
+      <div>
+        <div style="font-size:.82rem;font-weight:600;color:#F1F5F9;">${esc(s.name)}</div>
+        <div style="font-size:.73rem;color:#64748B;">${s.email} · ${s.freq} · ${s.format.toUpperCase()} · ${s.created_at}</div>
+      </div>
+      <button class="btn-feat btn-danger" style="padding:4px 10px;font-size:.72rem;" onclick="deleteSchedule(${s.id})"><i class="fas fa-trash"></i></button>
+    </div>`).join('');
+}
+
+async function deleteSchedule(id) {
+  const d = await api('/api/export/schedule/delete', {id});
+  renderSchedules(d.schedules);
+  toast('🗑️ Supprimé', true);
+}
+
+// ══════════ DB CONNECTORS ═════════════════════════════════════════
+function toggleDBFields() {
+  const t = document.getElementById('db-type').value;
+  document.getElementById('db-sqlite-fields').style.display = t==='sqlite' ? 'block' : 'none';
+  document.getElementById('db-remote-fields').style.display = t!=='sqlite' ? 'block' : 'none';
+}
+
+async function dbConnect() {
+  const t = document.getElementById('db-type').value;
+  const loader = document.getElementById('db-loader');
+  const result = document.getElementById('db-result');
+  loader.classList.add('on');
+
+  const payload = {type: t};
+  if (t === 'sqlite') payload.filepath = document.getElementById('db-filepath').value;
+  else {
+    payload.host     = document.getElementById('db-host').value;
+    payload.port     = document.getElementById('db-port').value;
+    payload.dbname   = document.getElementById('db-name').value;
+    payload.user     = document.getElementById('db-user').value;
+    payload.password = document.getElementById('db-pass').value;
+  }
+
+  const d = await api('/api/db/connect', payload);
+  loader.classList.remove('on');
+  result.style.display = 'block';
+
+  if (d.error) {
+    result.innerHTML = `<span class="badge badge-err"><i class="fas fa-times"></i> ${esc(d.error)}</span>`;
+    return;
+  }
+  result.innerHTML = `
+    <div class="badge badge-ok" style="margin-bottom:10px;"><i class="fas fa-check"></i> Connecté — ${d.tables.length} table(s)</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+    ${d.tables.map(t=>`
+      <div style="display:flex;align-items:center;gap:6px;padding:5px 12px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:7px;">
+        <span style="font-size:.8rem;color:#6ee7b7;">${esc(t)}</span>
+        <button class="btn-feat btn-ghost" style="padding:3px 8px;font-size:.7rem;" onclick="dbLoadTable('${esc(t)}')"><i class="fas fa-upload"></i></button>
+      </div>`).join('')}
+    </div>`;
+  toast('✅ Connexion réussie !', true);
+}
+
+async function dbLoadTable(table) {
+  const d = await api('/api/db/load_table', {table});
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  toast(`✅ '${table}' chargé — ${d.rows} lignes`, true);
+}
+
+// ══════════ ANOMALIES ═════════════════════════════════════════════
+async function detectAnomalies() {
+  const contamination = parseFloat(document.getElementById('anom-contam').value) / 100;
+  document.getElementById('anom-loader').classList.add('on');
+  document.getElementById('anom-result').style.display = 'none';
+
+  const d = await api(`/api/anomalies?contamination=${contamination}`, null, 'GET');
+  document.getElementById('anom-loader').classList.remove('on');
+
+  if (d.error) { toast('❌ '+d.error, false); return; }
+
+  const colBars = d.col_stats.map(c => `
+    <div style="margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:3px;">
+        <span style="color:#F1F5F9;">${esc(c.col)}</span>
+        <span style="color:#64748B;">Déviation: <strong style="color:#F59E0B;">${c.deviation}σ</strong></span>
+      </div>
+      <div class="anom-bar"><div class="anom-bar-fill" style="width:${Math.min(100,c.deviation*20)}%;"></div></div>
+      <div style="font-size:.72rem;color:#475569;">Normal: ${c.normal_mean} → Anomalie: ${c.anomaly_mean}</div>
+    </div>`).join('');
+
+  const tableRows = d.anomaly_rows.slice(0,10).map(row =>
+    `<tr>${d.columns.filter(c=>c!=='_anomaly_score').slice(0,6).map(c=>`<td>${esc(String(row[c]??''))}</td>`).join('')}
+    <td style="color:#F59E0B;font-weight:600;">${(row._anomaly_score||0).toFixed(3)}</td></tr>`
+  ).join('');
+
+  const box = document.getElementById('anom-result');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <div class="badge badge-warn"><i class="fas fa-exclamation-triangle"></i> ${d.n_anomalies} anomalies détectées</div>
+      <div class="badge badge-info">${d.pct}% du dataset</div>
+      <div class="badge badge-info">Contamination: ${(d.contamination*100).toFixed(0)}%</div>
+    </div>
+    <div style="margin-bottom:16px;">${colBars}</div>
+    <div style="font-size:.78rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;">Top anomalies</div>
+    <div class="result-box" style="padding:0;overflow:hidden;">
+      <table><thead><tr>
+        ${d.columns.filter(c=>c!=='_anomaly_score').slice(0,6).map(c=>`<th>${esc(c)}</th>`).join('')}
+        <th>Score anomalie</th>
+      </tr></thead><tbody>${tableRows}</tbody></table>
+    </div>`;
+  toast(`⚠️ ${d.n_anomalies} anomalies détectées`, true);
+}
+
+// ══════════ PROMPTS ═══════════════════════════════════════════════
+let builtInPrompts = [];
+
+async function loadPrompts() {
+  const d = await api('/api/prompts/list', null, 'GET');
+  builtInPrompts = d.built_in || [];
+  const box = document.getElementById('builtin-prompts');
+  box.innerHTML = builtInPrompts.map((p,i) =>
+    `<span class="prompt-pill" onclick="runBuiltIn(${i})">${esc(p.name)}</span>`
+  ).join('');
+  renderCustomPrompts(d.custom || []);
+}
+
+async function runBuiltIn(idx) {
+  const p    = builtInPrompts[idx];
+  const lang = document.getElementById('prompt-lang').value;
+  const ldr  = document.getElementById('prompt-loader');
+  const res  = document.getElementById('prompt-result');
+  ldr.classList.add('on'); res.style.display='none';
+  const d = await api('/api/prompts/run', {prompt: p.prompt, language: lang});
+  ldr.classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  res.style.display='block';
+  res.innerHTML = marked.parse(d.content);
+  toast('✅ Réponse générée !', true);
+}
+
+async function savePrompt() {
+  const name   = document.getElementById('new-prompt-name').value.trim();
+  const prompt = document.getElementById('new-prompt-text').value.trim();
+  if (!name||!prompt) { toast('❌ Nom et prompt requis', false); return; }
+  const d = await api('/api/prompts/save', {name, prompt});
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  renderCustomPrompts(d.prompts);
+  toast('✅ Prompt sauvegardé !', true);
+}
+
+async function runCustomPrompt() {
+  const prompt = document.getElementById('new-prompt-text').value.trim();
+  if (!prompt) { toast('❌ Prompt vide', false); return; }
+  const lang = document.getElementById('prompt-lang').value;
+  const ldr  = document.getElementById('prompt-loader');
+  const res  = document.getElementById('prompt-result');
+  ldr.classList.add('on'); res.style.display='none';
+  const d = await api('/api/prompts/run', {prompt, language: lang});
+  ldr.classList.remove('on');
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  res.style.display='block';
+  res.innerHTML = marked.parse(d.content);
+  toast('✅ Réponse générée !', true);
+}
+
+function renderCustomPrompts(list) {
+  const box = document.getElementById('custom-prompts-list');
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div style="font-size:.7rem;color:#475569;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;">Mes prompts</div>` +
+    list.map(p => `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 11px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2);border-radius:8px;margin-bottom:5px;">
+      <span style="font-size:.8rem;color:#c4b5fd;cursor:pointer;" onclick="document.getElementById('new-prompt-text').value=${JSON.stringify(p.prompt)}">${esc(p.name)}</span>
+    </div>`).join('');
+}
+
+// ══════════ VERSIONS ══════════════════════════════════════════════
+async function saveVersion() {
+  const name = document.getElementById('ver-name').value.trim();
+  const d = await api('/api/versions/save', {name: name||undefined});
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  toast(`✅ Version "${d.name}" sauvegardée`, true);
+  loadVersions();
+}
+
+async function loadVersions() {
+  const list = await api('/api/versions/list', null, 'GET');
+  const box = document.getElementById('versions-list');
+  if (!list.length) { box.innerHTML = '<div style="color:#475569;font-size:.8rem;text-align:center;padding:20px;">Aucune version sauvegardée.</div>'; return; }
+  box.innerHTML = list.map(v => `
+    <div class="ver-item">
+      <div>
+        <div style="font-size:.84rem;font-weight:600;color:#F1F5F9;">${esc(v.name)}</div>
+        <div style="font-size:.72rem;color:#475569;">${v.ts} · ${v.rows} lignes · ${v.cols} colonnes · par ${esc(v.by)}</div>
+      </div>
+      <button class="btn-feat btn-primary" style="padding:5px 12px;font-size:.76rem;" onclick="restoreVersion(${v.id})">
+        <i class="fas fa-undo"></i> Restaurer
+      </button>
+    </div>`).join('');
+}
+
+async function restoreVersion(id) {
+  if (!confirm('Restaurer cette version ? Les données courantes seront remplacées.')) return;
+  const d = await api('/api/versions/restore', {id});
+  if (d.error) { toast('❌ '+d.error, false); return; }
+  toast(`✅ Version "${d.name}" restaurée — ${d.rows} lignes`, true);
+}
+
+// ══════════ AUDIT ══════════════════════════════════════════════════
+async function loadAudit() {
+  const list = await api('/api/audit', null, 'GET');
+  const box = document.getElementById('audit-log');
+  if (!list.length) { box.innerHTML = '<div style="color:#475569;">Aucune action enregistrée.</div>'; return; }
+  const actionColors = {'NL_FILTER':'#F59E0B','VERSION_SAVED':'#10B981','VERSION_RESTORED':'#00B4D8','REST_ACCESS':'#8B5CF6'};
+  box.innerHTML = list.slice(0,100).map(e => {
+    const col = actionColors[e.action] || '#64748B';
+    return `<div class="audit-row">
+      <span class="audit-ts">${esc(e.ts)}</span>
+      <span style="font-size:.72rem;padding:2px 8px;border-radius:5px;background:${col}22;color:${col};font-weight:600;">${esc(e.action)}</span>
+      <span style="font-size:.77rem;color:#64748B;">${esc(e.user)} (${esc(e.role)})</span>
+      <span style="font-size:.77rem;color:#475569;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.detail)}</span>
+    </div>`;}).join('');
+}
+
+function exportAudit() {
+  api('/api/audit', null, 'GET').then(list => {
+    const csv = ['ts,user,role,action,detail', ...list.map(e =>
+      `"${e.ts}","${e.user}","${e.role}","${e.action}","${e.detail}"`)].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download = 'audit_log.csv'; a.click();
+  });
+}
+
+// ══════════ NL FILTER ══════════════════════════════════════════════
+function setNLFilter(text) {
+  document.getElementById('nl-filter-input').value = text;
+}
+
+async function applyNLFilter() {
+  const instruction = document.getElementById('nl-filter-input').value.trim();
+  if (!instruction) { toast('❌ Instruction vide', false); return; }
+  const ldr = document.getElementById('nlf-loader');
+  const res = document.getElementById('nlf-result');
+  ldr.classList.add('on'); res.style.display='none';
+
+  const d = await api('/api/filter/nl', {instruction});
+  ldr.classList.remove('on');
+  res.style.display = 'block';
+
+  if (d.error) {
+    res.innerHTML = `<div class="badge badge-err">${esc(d.error)}</div>${d.query?`<div style="margin-top:8px;font-size:.78rem;color:#64748B;">Requête générée : <code style="color:#a5f3fc;">${esc(d.query)}</code></div>`:''}`;
+    return;
+  }
+  res.innerHTML = `
+    <div class="badge badge-ok" style="margin-bottom:8px;"><i class="fas fa-check"></i> Filtre appliqué</div>
+    <div style="font-size:.82rem;color:#94A3B8;margin:6px 0;">
+      Pandas query : <code style="color:#a5f3fc;font-family:'DM Mono',monospace;">${esc(d.query)}</code>
+    </div>
+    <div style="display:flex;gap:10px;font-size:.84rem;">
+      <span style="color:#64748B;">${d.rows_in} lignes originales</span>
+      <span style="color:#F1F5F9;">→ <strong style="color:#00B4D8;">${d.rows_out} lignes</strong> après filtre</span>
+    </div>`;
+  toast(`✅ ${d.rows_out} lignes après filtre`, true);
+}
+
+// ══════════ AUTOML ════════════════════════════════════════════════
+async function runAutoML() {
+  const target = document.getElementById('aml-target').value;
+  const ldr = document.getElementById('aml-loader');
+  ldr.classList.add('on');
+  document.getElementById('aml-result').style.display='none';
+
+  const d = await api('/api/automl/run', {target});
+  ldr.classList.remove('on');
+
+  if (d.error) { toast('❌ '+d.error, false); return; }
+
+  const maxScore = Math.max(...d.results.filter(r=>r.score!==null).map(r=>r.score));
+  const rows = d.results.map((r,i) => `
+    <tr style="${i===0?'background:rgba(0,180,216,.08);':''}">
+      <td><strong style="color:#F1F5F9;">${i===0?'🏆 ':''} ${esc(r.model)}</strong></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;height:8px;background:rgba(255,255,255,.08);border-radius:4px;">
+            <div style="height:100%;border-radius:4px;background:${i===0?'#00B4D8':'#475569'};width:${r.score!==null?Math.round(r.score/maxScore*100):0}%;"></div>
+          </div>
+          <strong style="color:${i===0?'#00B4D8':'#94A3B8'};font-family:'DM Mono',monospace;">${r.score !== null ? r.score : 'ERR'}</strong>
+        </div>
+      </td>
+      <td style="color:#64748B;">${r.time}s</td>
+      <td>${r.status==='ok'?'<span class="badge badge-ok">OK</span>':`<span class="badge badge-err" title="${esc(r.status)}">ERR</span>`}</td>
+    </tr>`).join('');
+
+  const box = document.getElementById('aml-result');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <div class="badge badge-ok">🏆 ${esc(d.best_model)}</div>
+      <div class="badge badge-info">${d.metric} : ${d.best_score}</div>
+      <div class="badge badge-info">${d.task}</div>
+      <div class="badge badge-info">${d.n_train} train / ${d.n_test} test</div>
+    </div>
+    <div class="result-box" style="padding:0;overflow:hidden;">
+      <table><thead><tr><th>Modèle</th><th>${esc(d.metric)}</th><th>Temps</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>`;
+  toast(`🏆 Meilleur modèle : ${d.best_model}`, true);
+}
+
+// ══════════ EMBEDDINGS ════════════════════════════════════════════
+async function computeEmbeddings() {
+  const ldr = document.getElementById('emb-loader');
+  const plot = document.getElementById('emb-plot');
+  ldr.classList.add('on'); plot.style.display='none';
+
+  const d = await api('/api/embeddings/compute', {
+    method:    document.getElementById('emb-method').value,
+    color_col: document.getElementById('emb-color').value,
+    max_rows:  parseInt(document.getElementById('emb-maxrows').value),
+  });
+  ldr.classList.remove('on');
+
+  if (d.error) { toast('❌ '+d.error, false); return; }
+
+  // Build scatter using Plotly
+  const colors  = d.colors;
+  const uniq    = [...new Set(colors)];
+  const palette = ['#00B4D8','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4'];
+  const traces  = uniq.map((cat, i) => {
+    const idxs = colors.map((c,j)=>c===cat?j:-1).filter(j=>j>=0);
+    return {
+      type:'scatter', mode:'markers', name: cat,
+      x: idxs.map(j=>d.x[j]), y: idxs.map(j=>d.y[j]),
+      marker:{color: palette[i%palette.length], size:5, opacity:.75,
+              line:{width:0.5, color:'rgba(0,0,0,0.3)'}},
+    };
+  });
+
+  const layout = {
+    paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(255,255,255,0.025)',
+    font:{color:'#94A3B8', size:11}, margin:{l:40,r:16,t:30,b:40},
+    xaxis:{title:{text:'Composante 1', font:{color:'#64748B'}}, gridcolor:'rgba(255,255,255,.05)', zeroline:false},
+    yaxis:{title:{text:'Composante 2', font:{color:'#64748B'}}, gridcolor:'rgba(255,255,255,.05)', zeroline:false},
+    legend:{bgcolor:'rgba(0,0,0,0)', font:{color:'#94A3B8',size:10}},
+    title:{text:`${d.method} — ${d.n_points} points`, font:{color:'#F1F5F9', size:14}},
+  };
+
+  plot.style.display = 'block';
+  Plotly.react(plot, traces, layout, {responsive:true, displayModeBar:false});
+  toast(`✅ ${d.method} calculé — ${d.n_points} points`, true);
+}
+
+// ══════════ API REST ══════════════════════════════════════════════
+async function testApi(endpoint) {
+  const limit  = document.getElementById('api-limit').value;
+  const offset = document.getElementById('api-offset').value;
+  let url = `/api/rest/${endpoint}`;
+  if (endpoint==='data') url += `?limit=${limit}&offset=${offset}`;
+  const r = await fetch(url);
+  const d = await r.json();
+  document.getElementById('api-result').textContent = JSON.stringify(d, null, 2);
+  toast(`✅ /api/rest/${endpoint} OK`, true);
+}
+
+// ══════════ BENCHMARK ═════════════════════════════════════════════
+async function runBenchmark() {
+  const models    = Array.from(document.getElementById('bm-models').selectedOptions).map(o=>o.value);
+  const questions = document.getElementById('bm-questions').value.trim().split('\n').filter(Boolean);
+  if (!models.length || !questions.length) { toast('❌ Modèles et questions requis', false); return; }
+
+  const ldr = document.getElementById('bm-loader');
+  ldr.classList.add('on');
+  document.getElementById('bm-result').innerHTML = '';
+
+  const d = await api('/api/benchmark/run', {models, questions});
+  ldr.classList.remove('on');
+
+  if (d.error) { toast('❌ '+d.error, false); return; }
+
+  const colors = ['#FBB724','#94A3B8','#64748B','#475569'];
+  const html = d.results.map((m, ri) => `
+    <div class="bm-card">
+      <div class="bm-header">
+        <div>
+          <div class="bm-model">${ri===0?'🏆 ':''} ${esc(m.model)}</div>
+          <div style="font-size:.72rem;color:#475569;">${m.questions.filter(q=>q.valid).length}/${m.questions.length} requêtes valides</div>
+        </div>
+        <div class="bm-score" style="color:${colors[ri]||'#64748B'};">${m.avg_score}/100</div>
+      </div>
+      ${m.questions.map(q=>`
+        <div class="bm-q">
+          <div class="bm-q-text">${esc(q.question)}</div>
+          ${q.sql ? `<div class="bm-sql">${esc(q.sql)}</div>` : ''}
+          <div style="display:flex;gap:8px;margin-top:5px;align-items:center;">
+            ${q.valid?'<span class="badge badge-ok">SQL valide</span>':'<span class="badge badge-err">Invalide</span>'}
+            <span style="font-size:.7rem;color:#64748B;">${q.time}s</span>
+            ${q.exec_result?`<span style="font-size:.7rem;color:#6ee7b7;">${q.exec_result.n} ligne(s)</span>`:''}
+            ${q.error?`<span style="font-size:.7rem;color:#fca5a5;">${esc(q.error.slice(0,50))}</span>`:''}
+          </div>
+        </div>`).join('')}
+    </div>`).join('');
+
+  document.getElementById('bm-result').innerHTML = html;
+  toast(`✅ Benchmark terminé — Meilleur: ${d.results[0]?.model}`, true);
+}
+
+// ══════════ INIT ══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  loadPrompts();
+  loadVersions();
+  loadAudit();
+  // Load scheduled reports
+  api('/api/export/schedules', null, 'GET').then(list => renderSchedules(list));
+});
+</script>
+{% endblock %}

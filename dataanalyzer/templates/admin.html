@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Administration – DataAnalyzer{% endblock %}
+
+{% block content %}
+<div class="page-title"><i class="fas fa-users-cog" style="color:#ef4444"></i> Gestion des Utilisateurs</div>
+
+<!-- Flash messages from Flask flash() -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+  <div class="alert-glass alert-{{ 'success' if cat=='success' else 'error' }}-glass">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<!-- ══════════ Stats row ══════════ -->
+<div class="metric-row">
+  {% set admin_count   = users.values() | selectattr('role','eq','admin')   | list | length %}
+  {% set analyst_count = users.values() | selectattr('role','eq','analyst') | list | length %}
+  {% set viewer_count  = users.values() | selectattr('role','eq','viewer')  | list | length %}
+  <div class="metric-card">
+    <div class="metric-label">Total Utilisateurs</div>
+    <div class="metric-value">{{ users|length }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label"><i class="fas fa-crown" style="color:#fca5a5"></i> Admins</div>
+    <div class="metric-value" style="color:#fca5a5">{{ admin_count }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label"><i class="fas fa-flask" style="color:#93c5fd"></i> Analystes</div>
+    <div class="metric-value" style="color:#93c5fd">{{ analyst_count }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label"><i class="fas fa-eye" style="color:#d1d5db"></i> Lecteurs</div>
+    <div class="metric-value" style="color:#d1d5db">{{ viewer_count }}</div>
+  </div>
+</div>
+
+<!-- ══════════ Role explanation ══════════ -->
+<div class="glass-card" style="margin-bottom:20px;">
+  <div class="section-heading">🔑 Matrice des permissions</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+    <div style="padding:12px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);">
+      <div style="font-weight:700;color:#fca5a5;margin-bottom:6px;"><i class="fas fa-crown"></i> Administrateur</div>
+      <ul style="font-size:.8rem;color:rgba(255,255,255,.7);list-style:none;padding:0;line-height:1.8;">
+        <li>✅ Importer des datasets (>1 Go supporté)</li>
+        <li>✅ Publier / retirer le dataset partagé</li>
+        <li>✅ Nettoyer, filtrer, fusionner</li>
+        <li>✅ Visualisations, prédictions, Agent IA</li>
+        <li>✅ Gérer les utilisateurs</li>
+      </ul>
+    </div>
+    <div style="padding:12px;border-radius:10px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);">
+      <div style="font-weight:700;color:#93c5fd;margin-bottom:6px;"><i class="fas fa-flask"></i> Analyste</div>
+      <ul style="font-size:.8rem;color:rgba(255,255,255,.7);list-style:none;padding:0;line-height:1.8;">
+        <li>✅ Importer / modifier les données</li>
+        <li>✅ Nettoyer et filtrer</li>
+        <li>✅ Visualisations & prédictions</li>
+        <li>❌ Gestion des utilisateurs</li>
+        <li>❌ Paramètres système</li>
+      </ul>
+    </div>
+    <div style="padding:12px;border-radius:10px;background:rgba(107,114,128,.1);border:1px solid rgba(107,114,128,.3);">
+      <div style="font-weight:700;color:#d1d5db;margin-bottom:6px;"><i class="fas fa-eye"></i> Utilisateur (Lecteur / Analyste)</div>
+      <ul style="font-size:.8rem;color:rgba(255,255,255,.7);list-style:none;padding:0;line-height:1.8;">
+        <li>❌ Importer des données</li>
+        <li>✅ Analyste : Nettoyer et filtrer les données partagées</li>
+        <li>✅ Visualisations & prédictions</li>
+        <li>✅ Agent IA & rapports</li>
+        <li>❌ Publier / retirer un dataset</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ Create user ══════════ -->
+<div class="glass-card">
+  <div class="section-heading">➕ Créer un utilisateur</div>
+  <form action="{{ url_for('admin.create_user') }}" method="POST">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px;">
+      <div>
+        <label>Nom d'utilisateur *</label>
+        <input type="text" name="username" class="form-control-dark" placeholder="nom_utilisateur" required style="width:100%;padding:9px 12px;border-radius:8px;"/>
+      </div>
+      <div>
+        <label>Mot de passe *</label>
+        <input type="password" name="password" class="form-control-dark" placeholder="••••••••" required style="width:100%;padding:9px 12px;border-radius:8px;"/>
+      </div>
+      <div>
+        <label>Email</label>
+        <input type="email" name="email" class="form-control-dark" placeholder="user@example.com" style="width:100%;padding:9px 12px;border-radius:8px;"/>
+      </div>
+      <div>
+        <label>Rôle</label>
+        <select name="role" class="form-select-dark" style="width:100%;padding:9px 12px;border-radius:8px;">
+          <option value="viewer">👁 Lecteur</option>
+          <option value="analyst">🔬 Analyste</option>
+          <option value="admin">👑 Administrateur</option>
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn-primary-grad">
+      <i class="fas fa-user-plus" style="margin-right:6px;"></i>Créer l'utilisateur
+    </button>
+  </form>
+</div>
+
+<!-- ══════════ User list ══════════ -->
+<div class="glass-card">
+  <div class="section-heading">👥 Liste des utilisateurs ({{ users|length }})</div>
+  <div class="table-wrapper">
+    <table class="table table-dark table-striped" style="margin:0;">
+      <thead>
+        <tr>
+          <th>Utilisateur</th>
+          <th>Email</th>
+          <th>Rôle</th>
+          <th>Statut</th>
+          <th>Créé le</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for uname, udata in users.items() %}
+        <tr>
+          <td>
+            <strong>{{ uname }}</strong>
+            {% if uname == current_user %}<span style="font-size:.7rem;color:var(--accent);margin-left:5px;">(vous)</span>{% endif %}
+          </td>
+          <td style="color:rgba(255,255,255,.6);">{{ udata.get('email','—') or '—' }}</td>
+          <td>
+            {% set r = udata.get('role','viewer') %}
+            <span class="role-badge role-{{ r }}">
+              {% if r=='admin' %}👑 Admin{% elif r=='analyst' %}🔬 Analyste{% else %}👁 Lecteur{% endif %}
+            </span>
+          </td>
+          <td>
+            {% if udata.get('active', True) %}
+            <span style="color:#6ee7b7;font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem;"></i> Actif</span>
+            {% else %}
+            <span style="color:#fca5a5;font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem;"></i> Inactif</span>
+            {% endif %}
+          </td>
+          <td style="color:rgba(255,255,255,.5);font-size:.8rem;">{{ udata.get('created_at','—')[:10] if udata.get('created_at') else '—' }}</td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <!-- Edit modal trigger -->
+              <button onclick="openEdit('{{ uname }}','{{ udata.get('role','viewer') }}','{{ '1' if udata.get('active',True) else '0' }}')"
+                      style="padding:5px 10px;font-size:.75rem;background:rgba(59,130,246,.2);border:1px solid rgba(59,130,246,.4);color:#93c5fd;border-radius:6px;cursor:pointer;">
+                <i class="fas fa-edit"></i>
+              </button>
+              <!-- Delete -->
+              {% if uname != current_user %}
+              <form action="{{ url_for('admin.delete_user') }}" method="POST" onsubmit="return confirm('Supprimer « {{ uname }} » ?');">
+                <input type="hidden" name="username" value="{{ uname }}"/>
+                <button type="submit" style="padding:5px 10px;font-size:.75rem;background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#fca5a5;border-radius:6px;cursor:pointer;">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════ Edit modal ══════════ -->
+<div id="edit-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:#1a1a3e;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:28px;width:100%;max-width:400px;">
+    <div style="font-weight:700;font-size:1rem;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;">
+      <span><i class="fas fa-user-edit" style="color:#3b82f6;margin-right:8px;"></i>Modifier l'utilisateur</span>
+      <button onclick="closeEdit()" style="background:none;border:none;color:rgba(255,255,255,.5);cursor:pointer;font-size:1.1rem;">✕</button>
+    </div>
+    <form action="{{ url_for('admin.edit_user') }}" method="POST">
+      <input type="hidden" name="username" id="edit-username"/>
+      <div style="margin-bottom:14px;">
+        <label>Nouveau rôle</label>
+        <select name="role" id="edit-role" class="form-select-dark" style="width:100%;padding:9px 12px;border-radius:8px;">
+          <option value="viewer">👁 Lecteur</option>
+          <option value="analyst">🔬 Analyste</option>
+          <option value="admin">👑 Administrateur</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label>Nouveau mot de passe (laisser vide pour ne pas changer)</label>
+        <input type="password" name="password" class="form-control-dark" placeholder="••••••••" style="width:100%;padding:9px 12px;border-radius:8px;"/>
+      </div>
+      <div style="margin-bottom:18px;">
+        <label>Statut</label>
+        <select name="active" id="edit-active" class="form-select-dark" style="width:100%;padding:9px 12px;border-radius:8px;">
+          <option value="1">✅ Actif</option>
+          <option value="0">🚫 Inactif</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="submit" class="btn-primary-grad" style="flex:1;">Enregistrer</button>
+        <button type="button" onclick="closeEdit()" class="btn-outline-light-custom" style="flex:1;">Annuler</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openEdit(uname, role, active) {
+  document.getElementById('edit-username').value = uname;
+  document.getElementById('edit-role').value     = role;
+  document.getElementById('edit-active').value   = active;
+  const m = document.getElementById('edit-modal');
+  m.style.display = 'flex';
+}
+function closeEdit() {
+  document.getElementById('edit-modal').style.display = 'none';
+}
+</script>
+{% endblock %}

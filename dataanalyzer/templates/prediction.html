@@ -1,0 +1,614 @@
+{% extends "base.html" %}
+{% block title %}Prédiction – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── KPI metrics ── */
+.pred-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:20px; }
+.pred-metric {
+  background:rgba(15,15,40,.6); border:1px solid rgba(255,255,255,.08);
+  border-radius:13px; padding:16px 18px; position:relative; overflow:hidden;
+}
+.pred-metric::after { content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,var(--accent),#8b5cf6); }
+.pm-label { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:1px;
+  color:rgba(255,255,255,.35); margin-bottom:6px; }
+.pm-value { font-size:1.9rem; font-weight:800; color:#fff; line-height:1; }
+
+/* ── Section headers ── */
+.pred-section {
+  display:flex; align-items:center; gap:10px;
+  padding:10px 16px; border-radius:10px; margin:22px 0 14px;
+  background:rgba(255,255,255,.04); border-left:3px solid var(--accent);
+  font-size:.9rem; font-weight:700; color:rgba(255,255,255,.85);
+}
+
+/* ── Prep cards ── */
+.prep-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:20px; }
+@media(max-width:600px){ .prep-grid{grid-template-columns:1fr;} }
+.prep-card {
+  background:rgba(15,15,40,.6); border:1px solid rgba(255,255,255,.07);
+  border-radius:12px; padding:16px 18px;
+}
+.prep-card-title { font-size:.72rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.8px; color:rgba(255,255,255,.35); margin-bottom:10px; }
+.prep-row { display:flex; align-items:center; justify-content:space-between;
+  padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:.84rem; }
+.prep-row:last-child { border-bottom:none; }
+.prep-key { color:rgba(255,255,255,.5); }
+.prep-val { font-weight:600; color:#fff; }
+.prep-badge {
+  display:inline-block; padding:2px 9px; border-radius:6px; font-size:.72rem; font-weight:600;
+}
+.badge-num  { background:rgba(59,130,246,.2); color:#7dd3fc; border:1px solid rgba(59,130,246,.3); }
+.badge-cat  { background:rgba(139,92,246,.2); color:#c4b5fd; border:1px solid rgba(139,92,246,.3); }
+
+/* ── Train button ── */
+.btn-train {
+  width:100%; padding:14px; border:none; border-radius:12px; cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),#7c3aed);
+  color:#fff; font-size:1rem; font-weight:700; letter-spacing:.5px;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  transition:opacity .2s, transform .15s;
+  position:relative; overflow:hidden;
+}
+.btn-train:hover { opacity:.9; transform:translateY(-1px); }
+.btn-train:active { transform:translateY(0); }
+.btn-train.loading { opacity:.7; cursor:wait; }
+.btn-train-spinner { display:none; width:18px; height:18px;
+  border:2px solid rgba(255,255,255,.3); border-top-color:#fff;
+  border-radius:50%; animation:_sp .6s linear infinite; }
+.btn-train.loading .btn-train-spinner { display:block; }
+.btn-train.loading .btn-train-icon { display:none; }
+@keyframes _sp { to{transform:rotate(360deg);} }
+
+/* ── Chart grid ── */
+.charts-grid { display:grid; gap:14px; }
+.charts-grid.col2 { grid-template-columns:1fr 1fr; }
+.charts-grid.col1 { grid-template-columns:1fr; }
+@media(max-width:700px){ .charts-grid.col2{grid-template-columns:1fr;} }
+.chart-card {
+  background:rgba(15,15,40,.6); border:1px solid rgba(255,255,255,.07);
+  border-radius:13px; overflow:hidden;
+}
+.chart-card-head {
+  padding:10px 14px; border-bottom:1px solid rgba(255,255,255,.06);
+  font-size:.8rem; font-weight:700; color:rgba(255,255,255,.7);
+}
+.chart-card-body { padding:6px; }
+
+/* ── Prediction form ── */
+.pred-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+@media(max-width:600px){ .pred-form-grid{grid-template-columns:1fr;} }
+.pred-field { display:flex; flex-direction:column; gap:4px; }
+.pred-field label { font-size:.75rem; font-weight:600; color:rgba(255,255,255,.5); }
+.pred-field input, .pred-field select {
+  padding:8px 10px; background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.1); border-radius:8px;
+  color:#fff; font-size:.84rem; outline:none; transition:border-color .15s;
+}
+.pred-field input:focus, .pred-field select:focus { border-color:var(--accent); }
+.pred-field select option { background:#12122a; }
+.pred-field .field-badge { font-size:.65rem; padding:1px 6px; border-radius:4px; margin-left:4px; }
+
+/* ── Summary tags ── */
+.summary-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.summary-tag {
+  background:rgba(59,130,246,.12); border:1px solid rgba(59,130,246,.25);
+  border-radius:8px; padding:5px 12px; font-size:.78rem; color:#93c5fd;
+}
+.summary-tag strong { color:#fff; }
+
+/* ── Predict btn ── */
+.btn-predict {
+  padding:12px 28px; background:linear-gradient(135deg,#10b981,#059669);
+  color:#fff; border:none; border-radius:10px; font-size:.95rem; font-weight:700;
+  cursor:pointer; transition:opacity .2s; display:flex; align-items:center; gap:8px;
+}
+.btn-predict:hover { opacity:.87; }
+
+/* ── Result box ── */
+.result-box {
+  border-radius:12px; padding:18px 22px; margin-bottom:16px;
+  display:flex; align-items:center; gap:14px;
+  background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.3);
+}
+.result-icon { font-size:2rem; }
+.result-value { font-size:1.6rem; font-weight:800; color:#fff; }
+.result-label { font-size:.78rem; color:rgba(255,255,255,.5); margin-top:2px; }
+
+/* ── Sidebar params ── */
+.sb-param {
+  margin-bottom:4px; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,.07); }
+.sb-param-title { font-size:.68rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:1px; color:rgba(255,255,255,.35); margin-bottom:8px; }
+/* ══ UNIFIED SIDEBAR BOX STYLE ══ */
+.sb-box {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: .85rem;
+  outline: none;
+  cursor: pointer;
+  transition: all .2s;
+  -webkit-appearance: none;
+  appearance: none;
+  margin-bottom: 10px;
+}
+.sb-box:focus {
+  border-color: var(--accent);
+  background: rgba(255,255,255,.1);
+  box-shadow: 0 0 0 2px rgba(59,130,246,.2);
+}
+/* chevron for selects */
+.sb-box-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+.sb-box-wrap .sb-box {
+  margin-bottom: 0;
+  padding-right: 32px;
+}
+.sb-box-wrap::after {
+  content: '\25BE';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255,255,255,.4);
+  pointer-events: none;
+  font-size: .9rem;
+}
+/* multiselect – no chevron */
+.sb-box[multiple] {
+  min-height: 90px;
+  height: auto;
+  padding: 6px 8px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: default;
+  margin-bottom: 10px;
+}
+.sb-box[multiple] option {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(255,255,255,.04);
+  color: rgba(255,255,255,.75);
+  margin-bottom: 2px;
+}
+.sb-box[multiple] option:checked {
+  background: var(--accent);
+  color: #fff;
+}
+/* text input */
+.sb-box[type=text], .sb-box[type=number] {
+  cursor: text;
+}
+/* range slider */
+.sb-box[type=range] {
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+  box-shadow: none;
+  border-radius: 0;
+  height: 6px;
+  margin-bottom: 10px;
+}
+.sb-box[type=range]:focus { box-shadow: none; }
+.sb-box option { background: #12122a; color: #fff; }
+/* sb-sel → sb-box */
+.sb-range-val { font-size:.72rem; color:var(--accent); font-weight:600; }
+
+.btn-train-sb {
+  width:100%; margin-top:8px; padding:9px;
+  background:linear-gradient(135deg,var(--accent),#7c3aed);
+  color:#fff; border:none; border-radius:7px; font-size:.8rem;
+  font-weight:700; cursor:pointer; transition:opacity .15s;
+}
+.btn-train-sb:hover { opacity:.85; }
+</style>
+{% endblock %}
+
+{# ── SIDEBAR: model params ── #}
+{% block sidebar_extra %}
+{% if has_data %}
+<div class="sb-param">
+  <div class="sb-param-title">🎛️ Paramètres du modèle</div>
+
+  <div style="margin-bottom:10px;">
+    <label style="font-size:.72rem;color:rgba(255,255,255,.4);display:block;margin-bottom:3px;">
+      📌 Variable cible (Y)
+    </label>
+    <select class="sb-box" id="sb_target" onchange="updateSidebar()">
+      {% for col in columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+    </select>
+  </div>
+
+  <div style="margin-bottom:10px;">
+    <label style="font-size:.72rem;color:rgba(255,255,255,.4);display:block;margin-bottom:3px;">
+      📊 Caractéristiques (X)
+    </label>
+    <select class="sb-box" id="sb_features" multiple>
+      {% for col in columns %}
+      {% if not loop.first %}
+      <option value="{{ col }}" {% if loop.index <= 4 %}selected{% endif %}>{{ col }}</option>
+      {% endif %}
+      {% endfor %}
+    </select>
+    <div style="font-size:.68rem;color:rgba(255,255,255,.25);margin-top:3px;">Ctrl+clic = multi</div>
+  </div>
+
+  <div style="margin-bottom:10px;">
+    <label style="font-size:.72rem;color:rgba(255,255,255,.4);display:block;margin-bottom:3px;">
+      🧠 Type de modèle
+    </label>
+    <div class="sb-box-wrap"><select class="sb-box" id="sb_model">
+      <option value="régression linéaire">Régression linéaire</option>
+      <option value="arbre de décision régression">Arbre de décision (régression)</option>
+      <option value="classification logistique">Classification logistique</option>
+      <option value="arbre de décision classification">Arbre de décision (classification)</option>
+    </select></div>
+  </div>
+
+  <div style="margin-bottom:10px;">
+    <label style="font-size:.72rem;color:rgba(255,255,255,.4);display:block;margin-bottom:3px;">
+      Taille du jeu de test :
+      <span class="sb-range-val" id="testSzLabel">20%</span>
+    </label>
+    <input type="range" id="sb_testsize" min="10" max="50" value="20" step="5"
+           class="sb-box"
+           oninput="document.getElementById('testSzLabel').textContent=this.value+'%'"/>
+  </div>
+
+  <button class="btn-train-sb" onclick="trainModel()">
+    <i class="fas fa-rocket"></i> Entraîner
+  </button>
+</div>
+{% endif %}
+{% endblock %}
+
+{# ── MAIN CONTENT ── #}
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px;">
+  <div>
+    <h1 style="font-size:1.35rem;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;">
+      <i class="fas fa-robot" style="color:var(--accent);"></i> Modèles Prédictifs
+    </h1>
+    <p style="font-size:.78rem;color:rgba(255,255,255,.35);margin:4px 0 0;">
+      Configurez le modèle dans le panneau latéral puis entraînez-le
+    </p>
+  </div>
+</div>
+
+{% if not has_data %}
+<div class="alert-glass alert-warn-glass">
+  <i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i>
+  Aucune donnée disponible. Importez un fichier depuis la page <strong>Accueil</strong>.
+</div>
+
+{% else %}
+
+<!-- ── Section: Data prep ── -->
+<div class="pred-section"><i class="fas fa-cogs" style="color:#8b5cf6;"></i> Préparation des données</div>
+<div class="prep-grid">
+  <div class="prep-card">
+    <div class="prep-card-title">Variable cible</div>
+    <div id="targetInfo">
+      <div class="prep-row"><span class="prep-key">Colonne</span>
+        <span class="prep-val" id="pi_name">—</span></div>
+      <div class="prep-row"><span class="prep-key">Type</span>
+        <span id="pi_type">—</span></div>
+      <div class="prep-row"><span class="prep-key">Détail</span>
+        <span class="prep-val" id="pi_detail">—</span></div>
+    </div>
+  </div>
+  <div class="prep-card">
+    <div class="prep-card-title">Configuration de l'entraînement</div>
+    <div class="prep-row"><span class="prep-key">Caractéristiques</span>
+      <span class="prep-val" id="pi_featcount">—</span></div>
+    <div class="prep-row"><span class="prep-key">Entraînement</span>
+      <span class="prep-val" id="pi_trainpct">80%</span></div>
+    <div class="prep-row"><span class="prep-key">Test</span>
+      <span class="prep-val" id="pi_testpct">20%</span></div>
+    <div class="prep-row"><span class="prep-key">Modèle</span>
+      <span class="prep-val" id="pi_model">—</span></div>
+  </div>
+</div>
+
+<!-- ── Train button ── -->
+<button class="btn-train" id="trainBtn" onclick="trainModel()">
+  <span class="btn-train-icon"><i class="fas fa-rocket"></i></span>
+  <div class="btn-train-spinner"></div>
+  🚀 Entraîner le modèle
+</button>
+
+<!-- ── Results (hidden until trained) ── -->
+<div id="resultsSection" style="display:none;">
+
+  <!-- Metrics -->
+  <div class="pred-section"><i class="fas fa-chart-bar" style="color:#10b981;"></i> Résultats du modèle</div>
+  <div class="pred-metrics" id="metricsRow"></div>
+
+  <!-- Charts -->
+  <div class="charts-grid" id="chartsGrid"></div>
+
+  <!-- Live prediction form -->
+  <div class="pred-section" style="margin-top:24px;">
+    <i class="fas fa-magic" style="color:#f59e0b;"></i> Faire une prédiction
+  </div>
+
+  <div class="prep-card" style="margin-bottom:16px;">
+    <div class="prep-card-title">Entrez les valeurs des caractéristiques</div>
+    <div class="pred-form-grid" id="predFormInputs"></div>
+
+    <!-- Summary -->
+    <div style="margin-bottom:14px;">
+      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;
+                  letter-spacing:.8px;color:rgba(255,255,255,.3);margin-bottom:8px;">
+        📋 Résumé des valeurs
+      </div>
+      <div class="summary-row" id="summaryRow"></div>
+    </div>
+
+    <button class="btn-predict" onclick="singlePredict()">
+      <i class="fas fa-crystal-ball"></i> 🔮 Prédire
+    </button>
+  </div>
+
+  <!-- Prediction result -->
+  <div id="predResultSection" style="display:none;">
+    <div class="result-box" id="resultBox">
+      <div class="result-icon">🎯</div>
+      <div>
+        <div class="result-value" id="resultValue">—</div>
+        <div class="result-label" id="resultLabel">—</div>
+      </div>
+    </div>
+    <div class="charts-grid col1" id="predChartGrid"></div>
+  </div>
+
+</div><!-- end resultsSection -->
+
+<!-- Data for JS -->
+<script id="colInfoData" type="application/json">{{ col_info | tojson }}</script>
+{% endif %}
+
+<!-- Toast -->
+<div id="toast" style="position:fixed;bottom:22px;right:22px;z-index:9999;
+  padding:11px 18px;border-radius:10px;font-size:.82rem;font-weight:600;
+  display:none;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);"></div>
+
+{% endblock %}
+
+{% block extra_js %}
+{% if has_data %}
+<script>
+const COL_INFO = JSON.parse(document.getElementById('colInfoData').textContent);
+const DARK = {
+  paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(255,255,255,.03)',
+  font:{color:'#94a3b8',size:11},
+  xaxis:{gridcolor:'rgba(255,255,255,.06)',tickfont:{color:'#64748b'}},
+  yaxis:{gridcolor:'rgba(255,255,255,.06)',tickfont:{color:'#64748b'}},
+};
+
+// ── helpers ──────────────────────────────────────────────────────
+function g(id){ return document.getElementById(id)?.value||''; }
+function gM(id){
+  const el=document.getElementById(id);
+  return el?Array.from(el.selectedOptions).map(o=>o.value):[];
+}
+function toast(msg,ok=true){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.cssText+=ok
+    ?';background:linear-gradient(135deg,#059669,#10b981);color:#fff;display:flex;'
+    :';background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;display:flex;';
+  setTimeout(()=>t.style.display='none',3200);
+}
+
+// ── Sidebar sync → update prep cards ─────────────────────────────
+function updateSidebar(){
+  const target  = g('sb_target');
+  const features= gM('sb_features');
+  const model   = g('sb_model');
+  const testPct = parseInt(g('sb_testsize')||20);
+
+  // target info
+  document.getElementById('pi_name').textContent = target;
+  const ci = COL_INFO[target]||{};
+  if(ci.type==='numeric'){
+    document.getElementById('pi_type').innerHTML =
+      '<span class="prep-badge badge-num">Numérique</span>';
+    document.getElementById('pi_detail').textContent =
+      `Moy: ${ci.mean?.toFixed(2)}  [${ci.min?.toFixed(2)}, ${ci.max?.toFixed(2)}]`;
+  } else {
+    document.getElementById('pi_type').innerHTML =
+      '<span class="prep-badge badge-cat">Catégoriel</span>';
+    document.getElementById('pi_detail').textContent =
+      `${(ci.values||[]).length} catégorie(s)`;
+  }
+
+  document.getElementById('pi_featcount').textContent = features.length + ' sélectionnées';
+  document.getElementById('pi_trainpct').textContent  = (100-testPct)+'%';
+  document.getElementById('pi_testpct').textContent   = testPct+'%';
+  document.getElementById('pi_model').textContent     = model;
+
+  // also update features select — remove target from options
+  const fSel = document.getElementById('sb_features');
+  Array.from(fSel.options).forEach(opt=>{
+    opt.disabled = opt.value===target;
+    if(opt.value===target) opt.selected=false;
+  });
+}
+
+document.getElementById('sb_target')  ?.addEventListener('change',updateSidebar);
+document.getElementById('sb_features')?.addEventListener('change',updateSidebar);
+document.getElementById('sb_model')   ?.addEventListener('change',updateSidebar);
+document.getElementById('sb_testsize')?.addEventListener('input', updateSidebar);
+
+// ── Train model ───────────────────────────────────────────────────
+async function trainModel(){
+  const btn = document.getElementById('trainBtn');
+  btn.classList.add('loading');
+  document.getElementById('resultsSection').style.display='none';
+
+  const target   = g('sb_target');
+  const features = gM('sb_features');
+  const model    = g('sb_model');
+  const testSize = parseInt(g('sb_testsize')||20);
+
+  if(!features.length){
+    toast('⚠️ Sélectionnez au moins une caractéristique','false');
+    btn.classList.remove('loading'); return;
+  }
+
+  try {
+    const res  = await fetch('/api/predict',{
+      method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify({target, features, model_type:model, test_size:testSize})
+    });
+    const data = await res.json();
+    if(!res.ok){ toast('❌ '+data.error,false); btn.classList.remove('loading'); return; }
+
+    // ── metrics ──
+    const mRow = document.getElementById('metricsRow');
+    mRow.innerHTML = Object.entries(data.metrics).map(([k,v])=>`
+      <div class="pred-metric">
+        <div class="pm-label">${k}</div>
+        <div class="pm-value">${v}</div>
+      </div>`).join('');
+
+    // ── charts ──
+    const grid = document.getElementById('chartsGrid');
+    grid.className = 'charts-grid ' + (data.charts.length>=2?'col2':'col1');
+    grid.innerHTML = data.charts.map((ch,i)=>`
+      <div class="chart-card">
+        <div class="chart-card-head">${ch.title}</div>
+        <div class="chart-card-body" id="cc_${i}" style="min-height:300px;"></div>
+      </div>`).join('');
+    data.charts.forEach((ch,i)=>{
+      const div = document.getElementById('cc_'+i);
+      if(div){
+        try {
+          const layout = Object.assign({},DARK,ch.fig.layout,
+            {paper_bgcolor:DARK.paper_bgcolor,plot_bgcolor:DARK.plot_bgcolor,
+             font:DARK.font,margin:{l:40,r:14,t:20,b:40}});
+          Plotly.newPlot(div, ch.fig.data, layout, {responsive:true,displayModeBar:false});
+        } catch(plotErr){
+          console.error('Plotly error chart '+i, plotErr);
+          div.innerHTML = '<div style="color:rgba(255,255,255,.3);text-align:center;padding:40px;">'+
+                          '<i class="fas fa-exclamation-circle"></i> Erreur graphique</div>';
+        }
+      }
+    });
+
+    // ── prediction form ──
+    buildPredForm(target, features);
+
+    document.getElementById('resultsSection').style.display='block';
+    document.getElementById('resultsSection').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('✅ Modèle entraîné avec succès !');
+  } catch(e){
+    console.error('Train error:', e);
+    toast('❌ ' + (e.message || 'Erreur inconnue'), false);
+  }
+  btn.classList.remove('loading');
+}
+
+// ── Build live prediction form ────────────────────────────────────
+function buildPredForm(target, features){
+  const grid = document.getElementById('predFormInputs');
+  grid.innerHTML = features.map(feat=>{
+    const ci = COL_INFO[feat]||{};
+    if(ci.type==='numeric'){
+      return `<div class="pred-field">
+        <label>${feat} <span class="prep-badge badge-num field-badge">num</span></label>
+        <input type="number" id="pf_${feat}"
+               min="${ci.min}" max="${ci.max}" step="any"
+               value="${ci.mean?.toFixed(2)}"
+               oninput="updateSummary()"
+               placeholder="${ci.mean?.toFixed(2)}"/>
+      </div>`;
+    } else {
+      const opts = (ci.values||[]).map(v=>`<option>${v}</option>`).join('');
+      return `<div class="pred-field">
+        <label>${feat} <span class="prep-badge badge-cat field-badge">cat</span></label>
+        <select id="pf_${feat}" onchange="updateSummary()">${opts}</select>
+      </div>`;
+    }
+  }).join('');
+  // store current target/features for later
+  document.getElementById('predFormInputs').dataset.target   = target;
+  document.getElementById('predFormInputs').dataset.features = JSON.stringify(features);
+  document.getElementById('predFormInputs').dataset.model    = g('sb_model');
+  updateSummary();
+}
+
+function updateSummary(){
+  const feats = JSON.parse(document.getElementById('predFormInputs').dataset.features||'[]');
+  const row   = document.getElementById('summaryRow');
+  row.innerHTML = feats.map(f=>{
+    const v = document.getElementById('pf_'+f)?.value||'—';
+    return `<div class="summary-tag"><strong>${f}</strong> : ${v}</div>`;
+  }).join('');
+}
+
+// ── Single prediction ─────────────────────────────────────────────
+async function singlePredict(){
+  const pfd    = document.getElementById('predFormInputs').dataset;
+  const target = pfd.target;
+  const feats  = JSON.parse(pfd.features||'[]');
+  const model  = pfd.model;
+  const inputs = {};
+  feats.forEach(f=>{ inputs[f]=document.getElementById('pf_'+f)?.value||''; });
+
+  document.getElementById('predResultSection').style.display='none';
+  try {
+    const res  = await fetch('/api/single_predict',{
+      method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify({target, inputs, model_type:model})
+    });
+    const data = await res.json();
+    if(!res.ok){ toast('❌ Erreur prédiction',false); return; }
+
+    const r = data.result;
+    document.getElementById('resultValue').textContent = r.label||r.value||r.class||'—';
+    document.getElementById('resultLabel').textContent =
+      r.type==='regression' ? `Valeur prédite pour "${target}"`
+                            : `Classe prédite pour "${target}"`;
+
+    const pg = document.getElementById('predChartGrid');
+    pg.innerHTML = '';
+    data.charts.forEach((fig,i)=>{
+      const d = document.createElement('div');
+      d.className='chart-card';
+      d.innerHTML='<div class="chart-card-body" style="padding:6px;min-height:280px;"></div>';
+      pg.appendChild(d);
+      try {
+        const layout=Object.assign({},DARK,fig.layout,
+          {paper_bgcolor:DARK.paper_bgcolor,plot_bgcolor:DARK.plot_bgcolor,font:DARK.font,
+           margin:{l:40,r:14,t:20,b:40}});
+        Plotly.newPlot(d.querySelector('.chart-card-body'),fig.data,layout,
+          {responsive:true,displayModeBar:false});
+      } catch(e){ console.error('Plot error chart '+i, e); }
+    });
+
+    document.getElementById('predResultSection').style.display='block';
+    document.getElementById('predResultSection').scrollIntoView({behavior:'smooth',block:'start'});
+  } catch(e){
+    console.error('Predict error:', e);
+    toast('❌ Erreur prédiction (voir console)', false);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', updateSidebar);
+</script>
+{% endif %}
+{% endblock %}

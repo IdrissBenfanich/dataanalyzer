@@ -1,0 +1,683 @@
+{% extends "base.html" %}
+{% block title %}Accueil – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── Sidebar action panel ── */
+.sidebar-section {
+  margin-bottom:4px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-section-title {
+  font-size: .7rem; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: rgba(255,255,255,.35);
+  margin-bottom: 10px;
+}
+.sidebar-action-btn {
+  margin-bottom:6px;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 14px; margin-bottom: 6px;
+  background: rgba(255,255,255,.06); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); font-size: .88rem;
+  cursor: pointer; transition: all .2s; text-align: left;
+}
+.sidebar-action-btn:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); }
+.sidebar-action-btn.active { background: rgba(59,130,246,.2); border-color: var(--accent); color: #fff; }
+
+/* ── Sidebar panels (clean/filter) ── */
+.sidebar-panel {
+  margin-bottom:4px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0,0,0,.2);
+}
+.sidebar-panel-title {
+  font-size: .8rem; font-weight: 600; color: rgba(255,255,255,.7);
+  margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+}
+
+/* ── Custom checkbox ── */
+.check-label {
+  display: flex; align-items: center; gap: 9px;
+  color: rgba(255,255,255,.75); font-size: .83rem;
+  cursor: pointer; user-select: none; margin-bottom: 8px; line-height: 1.3;
+}
+.check-input { display: none; }
+.check-box {
+  width: 16px; height: 16px; flex-shrink: 0;
+  border: 2px solid rgba(255,255,255,.3); border-radius: 4px;
+  background: rgba(255,255,255,.05);
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s;
+}
+.check-input:checked + .check-box { background: var(--accent); border-color: var(--accent); }
+.check-input:checked + .check-box::after { content: '✓'; color: #fff; font-size: .7rem; font-weight: 700; }
+
+/* ── Sidebar apply button ── */
+.btn-sidebar-apply {
+  width: 100%; padding: 9px; margin-top: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+  color: #fff; border: none; border-radius: 7px; font-size: .83rem;
+  font-weight: 600; cursor: pointer; transition: all .2s;
+}
+.btn-sidebar-apply:hover { opacity: .88; transform: translateY(-1px); }
+
+/* ══ FILTER — categories ══ */
+.f-group {
+  margin-bottom:18px; margin-bottom: 16px; }
+.f-group-title {
+  font-size: .72rem; font-weight: 700; color: rgba(255,255,255,.5);
+  margin-bottom: 7px; letter-spacing: .4px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.f-divider {
+  height: 1px; background: rgba(255,255,255,.07);
+  margin: 14px 0 12px;
+}
+/* dropdown-style select */
+/* ══ UNIFIED SIDEBAR BOX STYLE ══ */
+.sb-box {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: .85rem;
+  outline: none;
+  cursor: pointer;
+  transition: all .2s;
+  -webkit-appearance: none;
+  appearance: none;
+  margin-bottom: 10px;
+}
+.sb-box:focus {
+  border-color: var(--accent);
+  background: rgba(255,255,255,.1);
+  box-shadow: 0 0 0 2px rgba(59,130,246,.2);
+}
+/* chevron for selects */
+.sb-box-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+.sb-box-wrap .sb-box {
+  margin-bottom: 0;
+  padding-right: 32px;
+}
+.sb-box-wrap::after {
+  content: '\25BE';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255,255,255,.4);
+  pointer-events: none;
+  font-size: .9rem;
+}
+/* multiselect – no chevron */
+.sb-box[multiple] {
+  min-height: 90px;
+  height: auto;
+  padding: 6px 8px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: default;
+  margin-bottom: 10px;
+}
+.sb-box[multiple] option {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(255,255,255,.04);
+  color: rgba(255,255,255,.75);
+  margin-bottom: 2px;
+}
+.sb-box[multiple] option:checked {
+  background: var(--accent);
+  color: #fff;
+}
+/* text input */
+.sb-box[type=text], .sb-box[type=number] {
+  cursor: text;
+}
+/* range slider */
+.sb-box[type=range] {
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+  box-shadow: none;
+  border-radius: 0;
+  height: 6px;
+  margin-bottom: 10px;
+}
+.sb-box[type=range]:focus { box-shadow: none; }
+.sb-box option { background: #12122a; color: #fff; }
+/* selected count badge */
+.f-count {
+  font-size: .68rem; background: rgba(59,130,246,.2);
+  border: 1px solid rgba(59,130,246,.35); border-radius: 10px;
+  padding: 1px 7px; color: #93c5fd; display: none;
+}
+.f-count.visible { display: inline; }
+
+/* ══ FILTER — numeric range ══ */
+.r-group {
+  margin-bottom:18px; margin-bottom: 18px; }
+.r-title {
+  font-size: .72rem; font-weight: 700; color: rgba(255,255,255,.5);
+  margin-bottom: 10px; letter-spacing: .4px;
+}
+.r-inputs { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.r-input { flex:1; width:0; }
+.r-sep { color: rgba(255,255,255,.25); font-size: .8rem; flex-shrink: 0; }
+.r-slider-wrap { position: relative; height: 20px; }
+.r-track {
+  position: absolute; top: 50%; left: 0; right: 0;
+  height: 4px; background: rgba(255,255,255,.1);
+  border-radius: 2px; transform: translateY(-50%);
+}
+.r-progress {
+  position: absolute; top: 50%; height: 4px;
+  background: var(--accent); border-radius: 2px;
+  transform: translateY(-50%); pointer-events: none;
+}
+.r-thumb {
+  position: absolute; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; margin: 0; padding: 0;
+  -webkit-appearance: none; appearance: none;
+}
+.r-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: pointer;
+}
+.r-thumb::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+
+/* ── Table ── */
+.table-dark { background: transparent !important; font-size: .82rem; }
+.table-dark th { background: rgba(255,255,255,.08) !important; color: var(--accent) !important;
+                 position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+.table-dark td { border-color: rgba(255,255,255,.06) !important; white-space: nowrap; }
+.table-dark tbody tr:hover { background: rgba(255,255,255,.04) !important; }
+.table-wrapper { overflow: auto; max-height: 420px; border-radius: 8px; }
+
+/* ── "…" truncation badge ── */
+.more-badge {
+  display: inline-block; margin-top: 8px; padding: 5px 14px;
+  background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+  border-radius: 20px; font-size: .78rem; color: #93c5fd;
+}
+/* ── reset filter link ── */
+.f-reset {
+  font-size: .68rem; color: rgba(255,255,255,.35); cursor: pointer;
+  text-decoration: none; background: none; border: none; padding: 0;
+  transition: color .15s;
+}
+.f-reset:hover { color: #f87171; }
+</style>
+{% endblock %}
+
+{# SIDEBAR INJECTION - only when data is loaded #}
+{% block sidebar_extra %}
+{% if metrics %}
+
+<!-- ACTIONS label — analysts and admins only -->
+{% if session.get('role','viewer') in ('admin','analyst') %}
+<div class="sidebar-section">
+  <div class="sidebar-section-title">Actions</div>
+
+  <!-- 🧹 Clean button -->
+  <form action="{{ url_for('home.toggle_panel') }}" method="POST" style="margin:0;">
+    <input type="hidden" name="panel" value="cleaning"/>
+    <button type="submit" class="sidebar-action-btn {% if show_cleaning %}active{% endif %}">
+      🧹 <span>Nettoyage</span>
+    </button>
+  </form>
+
+  <!-- 🎛️ Filter button -->
+  <form action="{{ url_for('home.toggle_panel') }}" method="POST" style="margin:0;">
+    <input type="hidden" name="panel" value="filtering"/>
+    <button type="submit" class="sidebar-action-btn {% if show_filtering %}active{% endif %}">
+      🎛️ <span>Filtrage</span>
+    </button>
+  </form>
+</div>
+{% else %}
+<div class="sidebar-section">
+  <div class="sidebar-section-title">Actions</div>
+  <div style="font-size:.78rem;color:rgba(255,255,255,.3);padding:4px 2px;line-height:1.6;">
+    <i class="fas fa-lock" style="margin-right:5px;color:rgba(255,255,255,.2);"></i>Nettoyage et filtrage<br/>réservés aux Analystes.
+  </div>
+</div>
+{% endif %}
+
+<!-- 🧹 CLEANING PANEL -->
+{% if show_cleaning %}
+<div class="sidebar-panel">
+  <div class="sidebar-panel-title">🧹 Options de nettoyage</div>
+  <form action="{{ url_for('home.clean') }}" method="POST">
+    <label class="check-label">
+      <input type="checkbox" name="dropna" class="check-input"/>
+      <span class="check-box"></span>🗑️ Supprimer valeurs manquantes
+    </label>
+    <label class="check-label">
+      <input type="checkbox" name="fillna" class="check-input"/>
+      <span class="check-box"></span>🔄 Remplacer par la moyenne
+    </label>
+    <label class="check-label">
+      <input type="checkbox" name="dropduplicates" class="check-input"/>
+      <span class="check-box"></span>📌 Supprimer les doublons
+    </label>
+    <label class="check-label">
+      <input type="checkbox" name="normalize" class="check-input"/>
+      <span class="check-box"></span>📊 Normaliser les données
+    </label>
+    <button type="submit" class="btn-sidebar-apply">✅ Appliquer</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- 🎛️ FILTERING PANEL -->
+{% if show_filtering %}
+<div class="sidebar-panel">
+  <div class="sidebar-panel-title">🎛️ Filtres</div>
+  <form action="{{ url_for('home.filter_data') }}" method="POST" id="filterForm">
+
+    {# ── CATEGORICAL FILTERS ── #}
+    {% if cat_col_values %}
+    {% for col, values in cat_col_values.items() %}
+    <div class="f-group">
+      <div class="f-group-title">
+        <span>{{ col }}</span>
+        <button type="button" class="f-reset" onclick="resetSelect('fsel_{{ loop.index }}')">✕ reset</button>
+      </div>
+      <div class="sb-box-wrap">
+        <select name="cat_{{ col }}" id="fsel_{{ loop.index }}"
+                class="sb-box" multiple size="{{ [values|length, 4]|min }}"
+                onchange="updateCount(this, 'fcnt_{{ loop.index }}')">
+          {% for v in values %}<option value="{{ v }}">{{ v }}</option>{% endfor %}
+        </select>
+      </div>
+      <div style="margin-top:5px;font-size:.7rem;color:rgba(255,255,255,.3);">
+        Ctrl+clic pour sélection multiple ·
+        <span id="fcnt_{{ loop.index }}" class="f-count"></span>
+      </div>
+    </div>
+    {% if not loop.last %}<div class="f-divider"></div>{% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {# ── NUMERIC FILTERS ── #}
+    {% if num_col_ranges %}
+    {% if cat_col_values %}<div class="f-divider"></div>{% endif %}
+    {% for col, rng in num_col_ranges.items() %}
+    <div class="r-group">
+      <div class="r-title">{{ col }}</div>
+      <div class="r-inputs">
+        <input type="number" class="r-input sb-box" id="ni_mn_{{ loop.index }}"
+               name="num_{{ col }}_min"
+               value="{{ rng.min|round(2) }}"
+               min="{{ rng.min }}" max="{{ rng.max }}" step="any"
+               onchange="syncFromInput({{ loop.index }})"/>
+        <span class="r-sep">—</span>
+        <input type="number" class="r-input sb-box" id="ni_mx_{{ loop.index }}"
+               name="num_{{ col }}_max"
+               value="{{ rng.max|round(2) }}"
+               min="{{ rng.min }}" max="{{ rng.max }}" step="any"
+               onchange="syncFromInput({{ loop.index }})"/>
+      </div>
+      <div class="r-slider-wrap">
+        <div class="r-track"></div>
+        <div class="r-progress" id="rp_{{ loop.index }}"></div>
+        <input type="range" class="r-thumb" id="rs_mn_{{ loop.index }}"
+               min="{{ rng.min }}" max="{{ rng.max }}" step="any"
+               value="{{ rng.min }}"
+               data-abs-min="{{ rng.min }}" data-abs-max="{{ rng.max }}"
+               style="z-index:3;"
+               oninput="syncFromSlider({{ loop.index }})"/>
+        <input type="range" class="r-thumb" id="rs_mx_{{ loop.index }}"
+               min="{{ rng.min }}" max="{{ rng.max }}" step="any"
+               value="{{ rng.max }}"
+               data-abs-min="{{ rng.min }}" data-abs-max="{{ rng.max }}"
+               style="z-index:4;"
+               oninput="syncFromSlider({{ loop.index }})"/>
+      </div>
+    </div>
+    {% if not loop.last %}<div class="f-divider"></div>{% endif %}
+    {% endfor %}
+    {% endif %}
+
+    <button type="submit" class="btn-sidebar-apply" style="margin-top:14px;">
+      Appliquer les filtres
+    </button>
+  </form>
+</div>
+{% endif %}
+
+{% endif %}{# end if metrics #}
+{% endblock %}
+
+{# MAIN CONTENT #}
+{% block content %}
+
+<!-- HEADER BANNER -->
+<div style="background:rgba(30,58,138,0.88);padding:14px 22px;border-radius:12px;margin-bottom:22px;text-align:center;">
+  <h1 style="margin:0 0 5px;font-size:1.45rem;">📊 Analyse, Nettoyage et Préparation des Données</h1>
+  <p style="margin:0;color:rgba(255,255,255,.65);font-size:.88rem;">Votre assistant intelligent pour l'analyse de données</p>
+</div>
+
+<!-- VIEWER READ-ONLY BANNER -->
+{% if session.get('role','viewer') == 'viewer' %}
+<div class="readonly-banner">
+  <i class="fas fa-eye"></i>
+  <strong>Mode lecture seule</strong> — Vous pouvez importer et visualiser vos données, mais le nettoyage, le filtrage et la fusion sont réservés aux Analystes et Administrateurs.
+</div>
+{% endif %}
+
+<!-- FLASH -->
+{% if flash_msg %}
+<div class="alert-glass {% if flash_type=='success' %}alert-success-glass{% elif flash_type=='error' %}alert-error-glass{% else %}alert-info-glass{% endif %}" style="margin-bottom:16px;">
+  {{ flash_msg }}
+</div>
+{% endif %}
+
+<!-- UPLOAD + METRICS ROW -->
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:18px;">
+
+  <!-- Upload card -->
+  <div class="glass-card" style="margin-bottom:0;">
+    <div class="section-heading">📂 Données</div>
+
+    {% set role = session.get('role','viewer') %}
+
+    {# ── ADMIN : upload form ── #}
+    {% if role == 'admin' %}
+    <form action="{{ url_for('home.upload') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
+      <label style="font-size:.84rem;color:rgba(255,255,255,.6);">CSV, Excel ou Access (.accdb) — fichiers > 1 Go supportés</label>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap;">
+        <input type="file" name="file" accept=".csv,.xlsx,.xls,.accdb"
+               class="form-control-dark" style="padding:7px;flex:1;min-width:180px;" id="fileInput"/>
+        <button type="submit" class="btn-primary-grad" id="chargerBtn">
+          <i class="fas fa-upload" style="margin-right:5px;"></i>Charger
+        </button>
+      </div>
+    </form>
+    <div id="loadingBar" style="display:none;margin-top:12px;" class="alert-glass alert-info-glass">
+      <i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i>Chargement en cours… (fichiers volumineux peuvent prendre du temps)
+    </div>
+    {% if filename %}
+    <div class="alert-glass alert-success-glass" style="margin-top:10px;">
+      <i class="fas fa-check-circle" style="margin-right:6px;"></i>
+      <strong>{{ filename }}</strong> chargé
+    </div>
+    {% endif %}
+    {% if tables %}
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+      <div class="section-heading">📑 Sélectionnez une table</div>
+      <form action="{{ url_for('home.select_table') }}" method="POST" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <select name="table" class="form-select-dark" style="flex:1;min-width:140px;">
+          {% for t in tables %}<option value="{{ t }}" {% if t==current_table %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn-primary-grad">Charger</button>
+      </form>
+      {% if current_table %}
+      <div style="font-size:.8rem;color:rgba(255,255,255,.5);margin-top:6px;">📋 Table active : <strong style="color:var(--accent)">{{ current_table }}</strong></div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {# ── ANALYST / VIEWER : shared dataset status ── #}
+    {% else %}
+    {% if shared_meta %}
+    <div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:14px 16px;">
+      <div style="font-size:.8rem;font-weight:700;color:#6ee7b7;margin-bottom:8px;"><i class="fas fa-database" style="margin-right:6px;"></i>Dataset partagé par l'administrateur</div>
+      <div style="font-size:.82rem;color:rgba(255,255,255,.7);line-height:1.9;">
+        📄 <strong>{{ shared_meta.filename }}</strong><br/>
+        📊 {{ shared_meta.rows }} lignes · {{ shared_meta.cols }} colonnes<br/>
+        👤 Publié par <strong>{{ shared_meta.published_by }}</strong> · {{ shared_meta.published_at }}
+      </div>
+    </div>
+    {% else %}
+    <div class="alert-glass alert-warn-glass">
+      <i class="fas fa-hourglass-half" style="margin-right:8px;"></i>
+      Aucun dataset disponible. L'<strong>Administrateur</strong> doit importer et publier un dataset.
+    </div>
+    {% endif %}
+    {% endif %}
+
+  </div>
+
+  <!-- Metrics card -->
+  <div class="glass-card" style="margin-bottom:0;">
+    {% if metrics %}
+    <div class="section-heading">📊 Résumé</div>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <div class="metric-card" style="min-width:auto;padding:12px 14px;">
+        <div class="metric-label">Lignes originales</div>
+        <div class="metric-value" style="font-size:1.5rem;">{{ metrics.orig }}</div>
+      </div>
+      <div class="metric-card" style="min-width:auto;padding:12px 14px;">
+        <div class="metric-label">Lignes filtrées</div>
+        <div class="metric-value" style="font-size:1.5rem;">{{ metrics.filtered }}</div>
+      </div>
+      <div class="metric-card" style="min-width:auto;padding:12px 14px;">
+        <div class="metric-label">Données conservées</div>
+        <div class="metric-value" style="font-size:1.5rem;">{{ metrics.pct }}%</div>
+      </div>
+      <a href="{{ url_for('home.export_csv') }}" class="btn-primary-grad"
+         style="text-decoration:none;text-align:center;margin-top:2px;display:block;">
+        <i class="fas fa-download" style="margin-right:5px;"></i>Exporter CSV
+      </a>
+
+      {# Publish button — analysts and admins only #}
+      {% if session.get('role') in ('admin','analyst') %}
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+        <div class="section-heading" style="margin-bottom:8px;">📡 Partager avec les Lecteurs</div>
+        {% if shared_meta %}
+        <div style="font-size:.75rem;color:#6ee7b7;margin-bottom:8px;">
+          <i class="fas fa-circle" style="font-size:.5rem;"></i>
+          Publié par <strong>{{ shared_meta.published_by }}</strong><br/>
+          {{ shared_meta.published_at }} · {{ shared_meta.rows }} lignes
+        </div>
+        <div style="display:flex;gap:6px;">
+          <form action="{{ url_for('home.publish_dataset') }}" method="POST" style="flex:1;">
+            <button type="submit" class="btn-primary-grad" style="width:100%;font-size:.78rem;padding:7px;">
+              <i class="fas fa-sync-alt" style="margin-right:4px;"></i>Mettre à jour
+            </button>
+          </form>
+          <form action="{{ url_for('home.unpublish_dataset') }}" method="POST">
+            <button type="submit" style="padding:7px 10px;background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.4);color:#fca5a5;border-radius:8px;cursor:pointer;font-size:.78rem;" title="Dépublier">
+              <i class="fas fa-trash"></i>
+            </button>
+          </form>
+        </div>
+        {% else %}
+        <form action="{{ url_for('home.publish_dataset') }}" method="POST">
+          <button type="submit" style="width:100%;padding:8px;background:rgba(16,185,129,.2);border:1px solid rgba(16,185,129,.4);color:#6ee7b7;border-radius:8px;cursor:pointer;font-size:.8rem;font-weight:600;">
+            <i class="fas fa-share-alt" style="margin-right:5px;"></i>Publier pour les Lecteurs
+          </button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div style="display:flex;align-items:center;justify-content:center;height:100%;
+         min-height:100px;color:rgba(255,255,255,.25);font-size:.84rem;text-align:center;">
+      Importez un fichier<br/>pour voir les métriques
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if metrics %}
+
+<!-- STATUS HEADING -->
+<div style="background:rgba(255,255,255,.06);padding:9px 16px;border-radius:8px;margin-bottom:14px;
+            display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+  <h3 style="margin:0;font-size:.98rem;">
+    {% if show_cleaning %}✅ Données nettoyées
+    {% elif show_filtering %}✅ Données filtrées
+    {% else %}🔍 Aperçu des données
+    {% endif %}
+    {% if current_table %}<span style="font-size:.78rem;color:rgba(255,255,255,.45);margin-left:10px;">Table : {{ current_table }}</span>{% endif %}
+  </h3>
+  <div style="font-size:.8rem;color:rgba(255,255,255,.4);">
+    {{ metrics.orig }} lignes · {{ metrics.filtered }} filtrées · {{ metrics.pct }}%
+  </div>
+</div>
+
+<!-- DATA TABS -->
+<div class="glass-card">
+  <div class="tab-root">
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="tab-data">📋 Tableau</button>
+      <button class="tab-btn" data-tab="tab-stats">📊 Statistiques</button>
+      <button class="tab-btn" data-tab="tab-types">🔍 Types</button>
+    </div>
+
+    <!-- TAB 1: data table -->
+    <div id="tab-data" class="tab-pane show">
+
+      <!-- Table -->
+      <div class="table-wrapper">{{ df_html|safe }}</div>
+
+      <!-- "... N lignes restantes" badge + show all -->
+      {% if total_rows > 50 and not show_all %}
+      <div style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span class="more-badge">
+          ··· {{ total_rows - 50 }} lignes supplémentaires non affichées ({{ total_rows }} total)
+        </span>
+        <form action="{{ url_for('home.toggle_show_all') }}" method="POST" style="margin:0;">
+          <button type="submit" class="btn-outline-light-custom" style="font-size:.8rem;padding:5px 14px;">
+            Afficher tout
+          </button>
+        </form>
+      </div>
+      {% elif show_all %}
+      <div style="margin-top:10px;display:flex;align-items:center;gap:12px;">
+        <span class="more-badge" style="background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.3);color:#6ee7b7;">
+          ✓ Toutes les {{ total_rows }} lignes affichées
+        </span>
+        <form action="{{ url_for('home.toggle_show_all') }}" method="POST" style="margin:0;">
+          <button type="submit" class="btn-outline-light-custom" style="font-size:.8rem;padding:5px 14px;">
+            Réduire à 50
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- TAB 2: stats -->
+    <div id="tab-stats" class="tab-pane">
+      {% if stats %}
+        <div class="table-wrapper">{{ stats|safe }}</div>
+      {% else %}
+        <div class="alert-glass alert-warn-glass">Aucune donnée disponible.</div>
+      {% endif %}
+    </div>
+
+    <!-- TAB 3: types -->
+    <div id="tab-types" class="tab-pane">
+      <div class="table-wrapper">{{ dtypes_html|safe }}</div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="alert-glass alert-warn-glass" style="margin-top:10px;">
+  <i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i>
+  Aucune donnée chargée. Importez un fichier CSV, Excel ou Access pour commencer.
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ══ Auto-submit on file pick ══
+document.getElementById('fileInput').addEventListener('change', function(){
+  if(this.files.length > 0){
+    document.getElementById('loadingBar').style.display = 'block';
+    document.getElementById('chargerBtn').disabled = true;
+    document.getElementById('uploadForm').submit();
+  }
+});
+
+// ══ NUMERIC RANGE – sync sliders ↔ inputs ══
+function fmt(v){ return Number.isInteger(v) ? String(v) : parseFloat(v.toFixed(2)).toString(); }
+
+function paintProgress(idx){
+  const mn  = parseFloat(document.getElementById('rs_mn_' + idx).value);
+  const mx  = parseFloat(document.getElementById('rs_mx_' + idx).value);
+  const bar = document.getElementById('rs_mn_' + idx);
+  const abs_min = parseFloat(bar.min);
+  const abs_max = parseFloat(bar.max);
+  const span = abs_max - abs_min;
+  const prog = document.getElementById('rp_' + idx);
+  if(!prog || span === 0) return;
+  const l = ((mn - abs_min) / span * 100).toFixed(1);
+  const w = ((mx - mn)      / span * 100).toFixed(1);
+  prog.style.left  = l + '%';
+  prog.style.width = Math.max(0, w) + '%';
+}
+
+function syncFromSlider(idx){
+  const mnS = document.getElementById('rs_mn_' + idx);
+  const mxS = document.getElementById('rs_mx_' + idx);
+  let mn = parseFloat(mnS.value), mx = parseFloat(mxS.value);
+  if(mn > mx){ if(document.activeElement === mnS) mnS.value = mn = mx;
+               else                               mxS.value = mx = mn; }
+  document.getElementById('ni_mn_' + idx).value = fmt(mn);
+  document.getElementById('ni_mx_' + idx).value = fmt(mx);
+  paintProgress(idx);
+}
+
+function syncFromInput(idx){
+  const mnI = document.getElementById('ni_mn_' + idx);
+  const mxI = document.getElementById('ni_mx_' + idx);
+  const mnS = document.getElementById('rs_mn_' + idx);
+  const mxS = document.getElementById('rs_mx_' + idx);
+  let mn = parseFloat(mnI.value), mx = parseFloat(mxI.value);
+  const absMin = parseFloat(mnS.min), absMax = parseFloat(mnS.max);
+  mn = Math.min(Math.max(isNaN(mn) ? absMin : mn, absMin), absMax);
+  mx = Math.min(Math.max(isNaN(mx) ? absMax : mx, absMin), absMax);
+  if(mn > mx) mx = mn;
+  mnS.value = mn; mxS.value = mx;
+  mnI.value = fmt(mn); mxI.value = fmt(mx);
+  paintProgress(idx);
+}
+
+// ══ CATEGORY – show selected count ══
+function updateCount(sel, cntId){
+  const n   = sel.selectedOptions.length;
+  const cnt = document.getElementById(cntId);
+  if(!cnt) return;
+  if(n > 0){ cnt.textContent = n + ' sélectionné' + (n>1?'s':''); cnt.classList.add('visible'); }
+  else      { cnt.classList.remove('visible'); }
+}
+
+function resetSelect(selId){
+  const sel = document.getElementById(selId);
+  if(!sel) return;
+  Array.from(sel.options).forEach(o => o.selected = false);
+  const cnt = document.getElementById(selId.replace('fsel_','fcnt_'));
+  if(cnt) cnt.classList.remove('visible');
+}
+
+// Init progress bars on page load
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.r-thumb').forEach(el => {
+    const idx = el.id.split('_').pop();
+    paintProgress(idx);
+  });
+});
+</script>
+{% endblock %}

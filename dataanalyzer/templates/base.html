@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}Analyse de Données{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    :root {
+      --bg-primary:#0f0f23; --bg-secondary:#1a1a3e; --bg-tertiary:#2d2d5f;
+      --accent:#3b82f6; --accent-dark:#1e40af; --text:#e5e7eb;
+      --card-bg:rgba(255,255,255,0.06); --border:rgba(255,255,255,0.1); --sidebar-w:240px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    html,body{height:100%;font-family:'Segoe UI',sans-serif;color:var(--text);}
+    body{
+      background:linear-gradient(135deg,var(--bg-primary) 0%,var(--bg-secondary) 40%,var(--bg-tertiary) 70%,var(--bg-secondary) 100%) fixed;
+      min-height:100vh;display:flex;
+    }
+    body::before{
+      content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+      background-image:
+        radial-gradient(circle at 20% 80%,rgba(120,119,198,.35) 0%,transparent 50%),
+        radial-gradient(circle at 80% 20%,rgba(255,119,198,.25) 0%,transparent 50%),
+        radial-gradient(circle at 50% 50%,rgba(120,219,255,.2) 0%,transparent 50%),
+        radial-gradient(circle at 70% 70%,rgba(255,200,87,.2) 0%,transparent 50%);
+      animation:orbs 18s ease-in-out infinite;
+    }
+    @keyframes orbs{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-30px) scale(1.05);}}
+    nav.sidebar-nav{
+      width:var(--sidebar-w);min-width:var(--sidebar-w);
+      background:rgba(0,0,0,.6);backdrop-filter:blur(12px);
+      border-right:1px solid var(--border);
+      display:flex;flex-direction:column;
+      position:fixed;top:0;left:0;height:100vh;z-index:100;overflow-y:auto;
+    }
+    .sidebar-brand{
+      padding:20px 20px 14px;font-size:1.1rem;font-weight:700;letter-spacing:.5px;
+      border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;
+    }
+    .sidebar-brand i{color:var(--accent);}
+    .user-info{padding:12px 18px;font-size:.82rem;color:rgba(255,255,255,.55);border-bottom:1px solid var(--border);}
+    .user-info span{color:var(--text);font-weight:600;}
+    .role-badge{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;}
+    .role-admin{background:rgba(239,68,68,.25);color:#fca5a5;border:1px solid rgba(239,68,68,.4);}
+    .role-analyst{background:rgba(59,130,246,.25);color:#93c5fd;border:1px solid rgba(59,130,246,.4);}
+    .role-viewer{background:rgba(107,114,128,.25);color:#d1d5db;border:1px solid rgba(107,114,128,.4);}
+    .nav-section-label{padding:16px 18px 6px;font-size:.7rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.35);}
+    .nav-link-custom{
+      display:flex;align-items:center;gap:12px;padding:11px 18px;
+      color:rgba(255,255,255,.7);text-decoration:none;font-size:.9rem;font-weight:500;
+      border-left:3px solid transparent;transition:all .2s;
+    }
+    .nav-link-custom:hover,.nav-link-custom.active{background:rgba(255,255,255,.08);color:#fff;border-left-color:var(--accent);}
+    .nav-link-custom i{width:18px;text-align:center;font-size:.95rem;}
+    .nav-link-custom.disabled-link{opacity:.35;pointer-events:none;cursor:not-allowed;}
+    .sidebar-footer{margin-top:auto;padding:14px 18px;border-top:1px solid var(--border);}
+    .btn-logout{
+      width:100%;padding:9px;border:1px solid var(--border);background:transparent;
+      color:rgba(255,255,255,.7);border-radius:8px;cursor:pointer;font-size:.85rem;
+      transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
+    }
+    .btn-logout:hover{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5);color:#f87171;}
+    #main{margin-left:var(--sidebar-w);flex:1;position:relative;z-index:1;padding:28px 32px;min-height:100vh;}
+    .page-title{font-size:1.6rem;font-weight:700;margin-bottom:22px;display:flex;align-items:center;gap:10px;}
+    .glass-card{background:var(--card-bg);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;transition:box-shadow .25s;}
+    .glass-card:hover{box-shadow:0 8px 32px rgba(0,0,0,.3);}
+    .section-heading{font-size:.75rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:14px;}
+    .table-wrapper{overflow-x:auto;border-radius:10px;}
+    .table-dark{background:transparent !important;}
+    .table-dark td,.table-dark th{border-color:var(--border) !important;font-size:.83rem;}
+    .table-dark thead th{background:rgba(255,255,255,.08)!important;color:var(--accent);}
+    .table-dark tbody tr:hover{background:rgba(255,255,255,.05)!important;}
+    .table-striped>tbody>tr:nth-of-type(odd)>*{--bs-table-bg-type:rgba(255,255,255,.03);}
+    .metric-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px;}
+    .metric-card{flex:1;min-width:140px;background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px 20px;}
+    .metric-label{font-size:.75rem;color:rgba(255,255,255,.5);margin-bottom:4px;}
+    .metric-value{font-size:1.7rem;font-weight:700;color:#fff;}
+    .metric-sub{font-size:.78rem;color:rgba(255,255,255,.45);margin-top:2px;}
+    .btn-primary-grad{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;border:none;border-radius:8px;padding:9px 18px;font-weight:600;cursor:pointer;transition:all .2s;font-size:.88rem;}
+    .btn-primary-grad:hover{opacity:.88;transform:translateY(-1px);}
+    .btn-outline-light-custom{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 18px;cursor:pointer;font-size:.88rem;transition:all .2s;}
+    .btn-outline-light-custom:hover{background:rgba(255,255,255,.08);}
+    .form-control-dark,.form-select-dark{background:rgba(255,255,255,.06)!important;border:1px solid var(--border)!important;color:#fff!important;border-radius:8px!important;font-size:.88rem;}
+    .form-control-dark:focus,.form-select-dark:focus{border-color:var(--accent)!important;box-shadow:0 0 0 2px rgba(59,130,246,.25)!important;background:rgba(255,255,255,.09)!important;}
+    .form-control-dark::placeholder{color:rgba(255,255,255,.3)!important;}
+    .form-select-dark option{background:#1a1a3e;color:#fff;}
+    label{font-size:.85rem;color:rgba(255,255,255,.7);margin-bottom:4px;display:block;}
+    .alert-glass{border-radius:10px;padding:12px 16px;font-size:.88rem;font-weight:500;margin-bottom:14px;border-left:4px solid;}
+    .alert-success-glass{background:rgba(16,185,129,.15);border-color:#10b981;color:#6ee7b7;}
+    .alert-error-glass{background:rgba(239,68,68,.15);border-color:#ef4444;color:#fca5a5;}
+    .alert-info-glass{background:rgba(59,130,246,.15);border-color:#3b82f6;color:#93c5fd;}
+    .alert-warn-glass{background:rgba(245,158,11,.15);border-color:#f59e0b;color:#fcd34d;}
+    .tab-nav{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--border);}
+    .tab-btn{padding:9px 18px;background:transparent;border:none;color:rgba(255,255,255,.5);font-size:.88rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;border-radius:6px 6px 0 0;}
+    .tab-btn.active{color:#fff;border-bottom-color:var(--accent);background:rgba(255,255,255,.06);}
+    .tab-pane{display:none;}.tab-pane.show{display:block;}
+    .readonly-banner{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:9px 16px;font-size:.83rem;color:#fcd34d;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+    .forbidden-wrap{text-align:center;padding:80px 20px;}
+    .forbidden-wrap .code{font-size:6rem;font-weight:900;color:var(--accent);line-height:1;}
+    .forbidden-wrap p{color:rgba(255,255,255,.6);margin-top:12px;}
+    @media(max-width:768px){nav.sidebar-nav{transform:translateX(-100%);}#main{margin-left:0;padding:16px;}}
+    .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;}
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% if session.get('authenticated') %}
+<nav class="sidebar-nav">
+  <div class="sidebar-brand"><i class="fas fa-chart-line"></i> DataAnalyzer</div>
+  <div class="user-info">
+    Connecté : <span>{{ session.username }}</span><br/>
+    {% set role = session.get('role','viewer') %}
+    <span class="role-badge role-{{ role }}">
+      {% if role == 'admin' %}<i class="fas fa-crown"></i> Admin
+      {% elif role == 'analyst' %}<i class="fas fa-flask"></i> Analyste
+      {% else %}<i class="fas fa-eye"></i> Lecteur{% endif %}
+    </span>
+  </div>
+
+  <div class="nav-section-label">Navigation</div>
+  <a href="{{ url_for('home.home') }}"
+     class="nav-link-custom {% if request.endpoint=='home.home' %}active{% endif %}">
+    <i class="fas fa-home"></i> Accueil
+  </a>
+  <a href="{{ url_for('merge.merge') }}"
+     class="nav-link-custom {% if request.blueprint=='merge' %}active{% endif %} {% if session.get('role','viewer')=='viewer' %}disabled-link{% endif %}">
+    <i class="fas fa-code-merge"></i> Fusion
+  </a>
+  <a href="{{ url_for('visualization.visualization') }}"
+     class="nav-link-custom {% if request.blueprint=='visualization' %}active{% endif %}">
+    <i class="fas fa-chart-bar"></i> Visualisation
+  </a>
+  <a href="{{ url_for('prediction.prediction') }}"
+     class="nav-link-custom {% if request.blueprint=='prediction' %}active{% endif %}">
+    <i class="fas fa-robot"></i> Prédiction
+  </a>
+  <a href="{{ url_for('ai_agent.ai_agent') }}"
+     class="nav-link-custom {% if request.blueprint=='ai_agent' %}active{% endif %}">
+    <i class="fas fa-robot"></i> Agent IA
+  </a>
+
+
+  {% if session.get('role') == 'admin' %}
+  <div class="nav-section-label">Administration</div>
+  <a href="{{ url_for('admin.admin_panel') }}"
+     class="nav-link-custom {% if request.blueprint=='admin' %}active{% endif %}">
+    <i class="fas fa-users-cog"></i> Utilisateurs
+  </a>
+  {% endif %}
+
+  {% block sidebar_extra %}{% endblock %}
+
+  <div class="sidebar-footer">
+    <a href="{{ url_for('auth.logout') }}" class="btn-logout">
+      <i class="fas fa-sign-out-alt"></i> Déconnexion
+    </a>
+  </div>
+</nav>
+{% endif %}
+
+<main id="main" {% if not session.get('authenticated') %}style="margin-left:0;"{% endif %}>
+  {% block content %}{% endblock %}
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      btn.closest('.tab-root').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      btn.closest('.tab-root').querySelectorAll('.tab-pane').forEach(p => p.classList.remove('show'));
+      document.getElementById(target)?.classList.add('show');
+    });
+  });
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

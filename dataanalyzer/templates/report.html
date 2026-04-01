@@ -1,0 +1,660 @@
+{% extends "base.html" %}
+{% block title %}Rapport IA – DataAnalyzer{% endblock %}
+
+{% block extra_head %}
+<!-- Marked.js for Markdown rendering -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<style>
+/* ══ KPI strip ══ */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:22px;}
+.kpi{background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden;}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),#8b5cf6);}
+.kpi-lbl{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.35);margin-bottom:6px;}
+.kpi-val{font-size:2rem;font-weight:800;color:#fff;line-height:1;}
+.kpi-sub{font-size:.72rem;color:rgba(255,255,255,.3);margin-top:4px;}
+
+/* ══ Report type cards ══ */
+.rtype-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:18px;}
+.rtype-card{
+  padding:13px 14px;border:2px solid rgba(255,255,255,.08);border-radius:12px;
+  background:rgba(255,255,255,.04);cursor:pointer;transition:all .18s;user-select:none;
+}
+.rtype-card:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);}
+.rtype-card.selected{border-color:var(--accent);background:rgba(59,130,246,.12);}
+.rtype-icon{font-size:1.4rem;margin-bottom:6px;}
+.rtype-label{font-size:.8rem;font-weight:700;color:rgba(255,255,255,.85);}
+.rtype-desc{font-size:.7rem;color:rgba(255,255,255,.38);margin-top:2px;}
+
+/* ══ Generate button ══ */
+.btn-generate{
+  width:100%;padding:14px;border:none;border-radius:12px;cursor:pointer;
+  background:linear-gradient(135deg,#7c3aed,var(--accent));
+  color:#fff;font-size:1rem;font-weight:700;letter-spacing:.4px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:opacity .2s,transform .15s;position:relative;overflow:hidden;
+}
+.btn-generate:hover{opacity:.9;transform:translateY(-1px);}
+.btn-generate:disabled{opacity:.5;cursor:wait;transform:none;}
+.btn-gen-spinner{display:none;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:_sp .6s linear infinite;}
+.btn-generate.loading .btn-gen-spinner{display:block;}
+.btn-generate.loading .btn-gen-icon{display:none;}
+@keyframes _sp{to{transform:rotate(360deg);}}
+
+/* ══ Markdown report output ══ */
+.report-output{
+  background:rgba(8,8,24,.7);border:1px solid rgba(255,255,255,.1);
+  border-radius:14px;padding:28px 32px;
+  font-size:.9rem;line-height:1.75;color:#d1d5db;
+}
+.report-output h1,.report-output h2,.report-output h3{
+  color:#fff;font-weight:700;margin:1.2em 0 .5em;
+}
+.report-output h2{font-size:1.15rem;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:.35em;}
+.report-output h3{font-size:1rem;color:#93c5fd;}
+.report-output ul{padding-left:1.4em;margin:.5em 0;}
+.report-output li{margin:.25em 0;}
+.report-output strong{color:#fff;}
+.report-output table{width:100%;border-collapse:collapse;margin:1em 0;font-size:.85rem;}
+.report-output table th{background:rgba(59,130,246,.2);color:#93c5fd;padding:8px 12px;text-align:left;border:1px solid rgba(255,255,255,.1);}
+.report-output table td{padding:7px 12px;border:1px solid rgba(255,255,255,.08);color:#d1d5db;}
+.report-output table tr:nth-child(even) td{background:rgba(255,255,255,.03);}
+.report-output code{background:rgba(255,255,255,.08);border-radius:4px;padding:1px 6px;font-size:.83em;color:#c4b5fd;}
+.report-output blockquote{border-left:3px solid var(--accent);padding-left:14px;color:rgba(255,255,255,.5);margin:1em 0;}
+
+/* ══ Chat interface ══ */
+.chat-wrap{display:flex;flex-direction:column;gap:0;}
+.chat-msg{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.chat-msg:last-child{border-bottom:none;}
+.chat-avatar{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;
+}
+.avatar-user{background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;}
+.avatar-ai  {background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
+.chat-bubble{flex:1;font-size:.87rem;line-height:1.65;color:#d1d5db;}
+.chat-bubble.user-bubble{color:rgba(255,255,255,.8);}
+.chat-bubble h2,.chat-bubble h3{color:#fff;font-size:.95rem;margin:.8em 0 .3em;}
+.chat-bubble ul{padding-left:1.3em;}
+.chat-bubble li{margin:.2em 0;}
+.chat-bubble strong{color:#fff;}
+.chat-bubble code{background:rgba(255,255,255,.08);border-radius:4px;padding:1px 5px;font-size:.82em;}
+.chat-bubble table{width:100%;border-collapse:collapse;font-size:.82rem;margin:.8em 0;}
+.chat-bubble table th{background:rgba(59,130,246,.15);color:#93c5fd;padding:6px 10px;border:1px solid rgba(255,255,255,.1);}
+.chat-bubble table td{padding:5px 10px;border:1px solid rgba(255,255,255,.07);}
+
+.chat-input-row{display:flex;gap:10px;margin-top:14px;}
+.chat-input{
+  flex:1;padding:11px 14px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.1);border-radius:10px;
+  color:#fff;font-size:.88rem;outline:none;transition:border-color .15s;
+}
+.chat-input:focus{border-color:var(--accent);background:rgba(255,255,255,.1);}
+.chat-input::placeholder{color:rgba(255,255,255,.25);}
+.btn-chat-send{
+  padding:11px 18px;background:linear-gradient(135deg,#10b981,#059669);
+  color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:.88rem;
+  font-weight:600;transition:opacity .2s;display:flex;align-items:center;gap:6px;
+}
+.btn-chat-send:hover{opacity:.87;}
+.btn-chat-send:disabled{opacity:.4;cursor:wait;}
+
+/* ══ Thinking indicator ══ */
+.thinking{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.4);font-size:.82rem;padding:10px 0;}
+.dot-flashing{display:inline-flex;gap:4px;}
+.dot-flashing span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:dotflash 1.2s infinite;}
+.dot-flashing span:nth-child(2){animation-delay:.2s;}
+.dot-flashing span:nth-child(3){animation-delay:.4s;}
+@keyframes dotflash{0%,80%,100%{opacity:.2;}40%{opacity:1;}}
+
+/* ══ API key input ══ */
+.api-key-section{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:12px;padding:16px 20px;margin-bottom:18px;}
+
+/* ══ Sidebar lang selector ══ */
+.lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+.lang-btn{padding:7px 8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  border-radius:7px;color:rgba(255,255,255,.6);font-size:.78rem;cursor:pointer;text-align:center;transition:all .15s;}
+.lang-btn:hover{background:rgba(255,255,255,.1);}
+.lang-btn.active{background:rgba(59,130,246,.2);border-color:var(--accent);color:#93c5fd;}
+
+/* ══ Copy / download ══ */
+.action-bar{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+.action-btn{
+  padding:7px 14px;border-radius:8px;font-size:.78rem;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;gap:5px;transition:all .15s;
+}
+.ab-copy{background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);color:#93c5fd;}
+.ab-copy:hover{background:rgba(59,130,246,.3);}
+.ab-dl{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:#6ee7b7;}
+.ab-dl:hover{background:rgba(16,185,129,.3);}
+.ab-clear{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5;}
+.ab-clear:hover{background:rgba(239,68,68,.25);}
+
+/* ══ Sidebar styles ══ */
+.sb-section{border-bottom:1px solid rgba(255,255,255,.07);padding:10px 0;}
+.sb-title{padding:10px 16px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.35);}
+.sb-body{padding:4px 16px 12px;}
+.sb-field{margin-bottom:10px;}
+.sb-field label{font-size:.7rem;color:rgba(255,255,255,.38);display:block;margin-bottom:3px;font-weight:600;letter-spacing:.3px;}
+.sb-sel{width:100%;padding:7px 10px;font-size:.78rem;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:7px;color:#fff;outline:none;cursor:pointer;-webkit-appearance:none;}
+.sb-sel:focus{border-color:var(--accent);}
+.sb-sel option{background:#12122a;}
+.sb-sel[multiple]{min-height:80px;height:auto;}
+.sb-sel[multiple] option:checked{background:var(--accent);}
+.sb-key-input{width:100%;padding:8px 10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:7px;color:#fff;font-size:.78rem;outline:none;font-family:monospace;letter-spacing:.5px;}
+.sb-key-input:focus{border-color:#f59e0b;}
+.sb-apply{width:100%;padding:8px;margin-top:6px;background:linear-gradient(135deg,#7c3aed,var(--accent));color:#fff;border:none;border-radius:7px;font-size:.78rem;font-weight:700;cursor:pointer;transition:opacity .15s;}
+.sb-apply:hover{opacity:.85;}
+.sb-apply.green{background:linear-gradient(135deg,#10b981,#059669);}
+</style>
+{% endblock %}
+
+{# ══════════ SIDEBAR ══════════ #}
+{% block sidebar_extra %}
+<div class="sb-section">
+  <div class="sb-title">🔑 Clé API Groq</div>
+  <div class="sb-body">
+    {% if api_configured %}
+    <div style="font-size:.75rem;color:#6ee7b7;margin-bottom:8px;">
+      <i class="fas fa-check-circle"></i> API configurée
+    </div>
+    {% else %}
+    <div style="font-size:.72rem;color:#fcd34d;margin-bottom:8px;">
+      <i class="fas fa-exclamation-triangle"></i> Clé requise
+    </div>
+    {% endif %}
+    <div class="sb-field">
+      <label>Clé Groq (gsk_…)</label>
+      <input type="password" id="apiKeyInput" class="sb-key-input" placeholder="gsk_••••••••••"/>
+    </div>
+    <button class="sb-apply green" onclick="saveApiKey()">
+      <i class="fas fa-key"></i> Enregistrer
+    </button>
+  </div>
+</div>
+
+{% if has_data %}
+<div class="sb-section">
+  <div class="sb-title">⚙️ Paramètres du rapport</div>
+  <div class="sb-body">
+    <div class="sb-field">
+      <label>Langue de sortie</label>
+      <div class="lang-grid" id="langGrid">
+        <button class="lang-btn active" data-lang="fr" onclick="setLang('fr',this)">🇫🇷 Français</button>
+        <button class="lang-btn" data-lang="en" onclick="setLang('en',this)">🇬🇧 English</button>
+        <button class="lang-btn" data-lang="ar" onclick="setLang('ar',this)">🇲🇦 Arabe</button>
+        <button class="lang-btn" data-lang="es" onclick="setLang('es',this)">🇪🇸 Español</button>
+      </div>
+    </div>
+    <div class="sb-field">
+      <label>Colonnes à analyser (optionnel)</label>
+      <select class="sb-sel" id="focusCols" multiple>
+        {% for col in col_info %}
+        <option value="{{ col }}">{{ col }}</option>
+        {% endfor %}
+      </select>
+      <div style="font-size:.65rem;color:rgba(255,255,255,.25);margin-top:3px;">Ctrl+clic = multi-sélection</div>
+    </div>
+  </div>
+</div>
+
+<div class="sb-section">
+  <div class="sb-title">📊 Aperçu dataset</div>
+  <div class="sb-body" style="font-size:.75rem;color:rgba(255,255,255,.5);line-height:1.9;">
+    <div>📋 <strong style="color:#fff;">{{ rows }}</strong> lignes</div>
+    <div>📐 <strong style="color:#fff;">{{ cols }}</strong> colonnes</div>
+    {% set num_cols = col_info.values() | selectattr('type','eq','numeric') | list | length %}
+    {% set cat_cols = col_info.values() | selectattr('type','eq','categorical') | list | length %}
+    <div>🔢 <strong style="color:#93c5fd;">{{ num_cols }}</strong> numériques</div>
+    <div>🏷️ <strong style="color:#c4b5fd;">{{ cat_cols }}</strong> catégorielles</div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{# ══════════ MAIN ══════════ #}
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+  <div>
+    <h1 style="font-size:1.35rem;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;">
+      <i class="fas fa-robot" style="color:#7c3aed;"></i> Agent IA – Génération de Rapports
+    </h1>
+    <p style="font-size:.78rem;color:rgba(255,255,255,.35);margin:4px 0 0;">
+      Propulsé par <strong style="color:#f59e0b;">LLaMA 3.3 70B</strong> via Groq API
+    </p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(124,58,237,.15);border:1px solid rgba(124,58,237,.35);border-radius:20px;font-size:.78rem;">
+    <span style="width:7px;height:7px;background:#10b981;border-radius:50%;"></span>
+    <span style="color:#c4b5fd;">llama-3.3-70b-versatile</span>
+  </div>
+</div>
+
+{% if not has_data %}
+<div class="alert-glass alert-warn-glass">
+  <i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i>
+  Aucune donnée disponible. Importez un fichier depuis la page <strong>Accueil</strong>.
+</div>
+
+{% else %}
+
+{# KPIs #}
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="kpi-lbl">Lignes</div>
+    <div class="kpi-val">{{ rows }}</div>
+    <div class="kpi-sub">dans le dataset</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-lbl">Colonnes</div>
+    <div class="kpi-val">{{ cols }}</div>
+    <div class="kpi-sub">à analyser</div>
+  </div>
+  {% set num_count = col_info.values() | selectattr('type','eq','numeric') | list | length %}
+  <div class="kpi">
+    <div class="kpi-lbl">Numériques</div>
+    <div class="kpi-val" style="color:#93c5fd;">{{ num_count }}</div>
+    <div class="kpi-sub">variables</div>
+  </div>
+  {% set null_total = namespace(v=0) %}
+  {% for c in col_info.values() %}{% set null_total.v = null_total.v + c.null %}{% endfor %}
+  <div class="kpi">
+    <div class="kpi-lbl">Valeurs nulles</div>
+    <div class="kpi-val" style="color:{% if null_total.v > 0 %}#fcd34d{% else %}#6ee7b7{% endif %};">{{ null_total.v }}</div>
+    <div class="kpi-sub">total</div>
+  </div>
+</div>
+
+{# ── Tab: Generate / Chat ── #}
+<div class="glass-card" style="padding:0;overflow:hidden;">
+  <div class="tab-root">
+    <div class="tab-nav" style="padding:14px 20px 0;border-bottom:1px solid rgba(255,255,255,.07);gap:4px;margin:0;">
+      <button class="tab-btn active" data-tab="tab-generate">
+        <i class="fas fa-magic" style="margin-right:6px;"></i>Générer un rapport
+      </button>
+      <button class="tab-btn" data-tab="tab-chat">
+        <i class="fas fa-comments" style="margin-right:6px;"></i>Chat avec vos données
+      </button>
+      <button class="tab-btn" data-tab="tab-columns">
+        <i class="fas fa-table" style="margin-right:6px;"></i>Aperçu colonnes
+      </button>
+    </div>
+
+    {# ── TAB 1: Report Generator ── #}
+    <div id="tab-generate" class="tab-pane show" style="padding:20px;">
+
+      <div style="margin-bottom:18px;">
+        <div class="section-heading">Type de rapport</div>
+        <div class="rtype-grid">
+          <div class="rtype-card selected" data-type="general" onclick="selectType('general',this)">
+            <div class="rtype-icon">📊</div>
+            <div class="rtype-label">Général</div>
+            <div class="rtype-desc">Analyse complète</div>
+          </div>
+          <div class="rtype-card" data-type="quality" onclick="selectType('quality',this)">
+            <div class="rtype-icon">🔍</div>
+            <div class="rtype-label">Qualité</div>
+            <div class="rtype-desc">Données manquantes</div>
+          </div>
+          <div class="rtype-card" data-type="stats" onclick="selectType('stats',this)">
+            <div class="rtype-icon">📈</div>
+            <div class="rtype-label">Statistiques</div>
+            <div class="rtype-desc">Distributions</div>
+          </div>
+          <div class="rtype-card" data-type="executive" onclick="selectType('executive',this)">
+            <div class="rtype-icon">💼</div>
+            <div class="rtype-label">Exécutif</div>
+            <div class="rtype-desc">Synthèse décideur</div>
+          </div>
+          <div class="rtype-card" data-type="custom" onclick="selectType('custom',this)">
+            <div class="rtype-icon">✏️</div>
+            <div class="rtype-label">Personnalisé</div>
+            <div class="rtype-desc">Question libre</div>
+          </div>
+        </div>
+
+        {# Custom question input #}
+        <div id="customQWrap" style="display:none;margin-bottom:14px;">
+          <label style="margin-bottom:6px;">Votre question ou instruction</label>
+          <textarea id="customQ" rows="3"
+            style="width:100%;padding:10px 14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:#fff;font-size:.88rem;outline:none;resize:vertical;line-height:1.5;"
+            placeholder="Ex: Quelles sont les corrélations entre les variables numériques ? Y a-t-il des anomalies ?"></textarea>
+        </div>
+      </div>
+
+      <button class="btn-generate" id="genBtn" onclick="generateReport()">
+        <span class="btn-gen-icon"><i class="fas fa-wand-magic-sparkles"></i></span>
+        <div class="btn-gen-spinner"></div>
+        Générer le rapport avec LLaMA 3.3 70B
+      </button>
+
+      {# Output #}
+      <div id="reportSection" style="display:none;margin-top:22px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <div style="font-size:.8rem;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.8px;">
+            <i class="fas fa-robot" style="color:#7c3aed;margin-right:6px;"></i>Rapport généré
+          </div>
+          <div id="tokenBadge" style="font-size:.7rem;color:rgba(255,255,255,.3);"></div>
+        </div>
+        <div class="report-output" id="reportContent"></div>
+        <div class="action-bar">
+          <button class="action-btn ab-copy" onclick="copyReport()">
+            <i class="fas fa-copy"></i> Copier
+          </button>
+          <button class="action-btn ab-dl" onclick="downloadReport()">
+            <i class="fas fa-download"></i> Télécharger .md
+          </button>
+          <button class="action-btn ab-clear" onclick="clearReport()">
+            <i class="fas fa-trash"></i> Effacer
+          </button>
+        </div>
+      </div>
+
+    </div>{# end tab-generate #}
+
+    {# ── TAB 2: Chat ── #}
+    <div id="tab-chat" class="tab-pane" style="padding:20px;">
+      <div style="margin-bottom:12px;font-size:.82rem;color:rgba(255,255,255,.4);">
+        <i class="fas fa-info-circle" style="margin-right:5px;color:var(--accent);"></i>
+        Posez n'importe quelle question sur vos données. L'agent a accès aux statistiques complètes du dataset.
+      </div>
+
+      <div id="chatBox" class="chat-wrap" style="max-height:460px;overflow-y:auto;padding-right:4px;"></div>
+
+      <div id="thinkingIndicator" class="thinking" style="display:none;">
+        <span style="color:#7c3aed;"><i class="fas fa-robot"></i></span>
+        L'agent analyse…
+        <div class="dot-flashing"><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" class="chat-input"
+               placeholder="Ex: Quels sont les outliers dans la colonne prix ?"
+               onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button class="btn-chat-send" id="chatSendBtn" onclick="sendChat()">
+          <i class="fas fa-paper-plane"></i> Envoyer
+        </button>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;" id="quickQuestions">
+        <span style="font-size:.72rem;color:rgba(255,255,255,.3);align-self:center;">Suggestions :</span>
+      </div>
+    </div>{# end tab-chat #}
+
+    {# ── TAB 3: Columns overview ── #}
+    <div id="tab-columns" class="tab-pane" style="padding:20px;">
+      <div class="table-wrapper">
+        <table class="table table-dark table-striped" style="margin:0;font-size:.82rem;">
+          <thead>
+            <tr>
+              <th>Colonne</th>
+              <th>Type</th>
+              <th>Détail</th>
+              <th>Nuls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for col, info in col_info.items() %}
+            <tr>
+              <td><strong>{{ col }}</strong></td>
+              <td>
+                {% if info.type == 'numeric' %}
+                <span style="background:rgba(59,130,246,.2);color:#93c5fd;padding:2px 8px;border-radius:5px;font-size:.72rem;font-weight:700;">Numérique</span>
+                {% else %}
+                <span style="background:rgba(139,92,246,.2);color:#c4b5fd;padding:2px 8px;border-radius:5px;font-size:.72rem;font-weight:700;">Catégoriel</span>
+                {% endif %}
+              </td>
+              <td style="color:rgba(255,255,255,.6);">
+                {% if info.type == 'numeric' %}
+                  min={{ info.min }} · max={{ info.max }} · moy={{ info.mean }}
+                {% else %}
+                  {{ info.unique }} valeurs uniques · top: <em>{{ info.top }}</em>
+                {% endif %}
+              </td>
+              <td>
+                {% if info.null > 0 %}
+                <span style="color:#fcd34d;font-weight:600;">{{ info.null }}</span>
+                {% else %}
+                <span style="color:#6ee7b7;">0</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>{# end tab-columns #}
+
+  </div>
+</div>
+
+{% endif %}
+
+{# Toast #}
+<div id="toast" style="position:fixed;bottom:22px;right:22px;z-index:9999;
+  padding:11px 18px;border-radius:10px;font-size:.82rem;font-weight:600;
+  display:none;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);"></div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+{% if has_data %}
+<script>
+// ── State ──────────────────────────────────────────────────────────
+let selectedType  = 'general';
+let selectedLang  = 'fr';
+let chatHistory   = [];
+let lastReportMd  = '';
+
+// Marked config
+marked.setOptions({ breaks: true, gfm: true });
+
+// ── Report type selection ──────────────────────────────────────────
+function selectType(type, el) {
+  selectedType = type;
+  document.querySelectorAll('.rtype-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('customQWrap').style.display = type === 'custom' ? 'block' : 'none';
+}
+
+// ── Language selection ─────────────────────────────────────────────
+function setLang(lang, el) {
+  selectedLang = lang;
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── API key ───────────────────────────────────────────────────────
+async function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) { toast('Clé vide', false); return; }
+  try {
+    const r = await fetch('/api/report/set_key', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: key })
+    });
+    const d = await r.json();
+    if (d.ok) toast('✅ Clé API enregistrée pour cette session', true);
+    else      toast('❌ ' + (d.error || 'Erreur'), false);
+  } catch(e) { toast('❌ Erreur réseau', false); }
+}
+
+// ── Generate report ───────────────────────────────────────────────
+async function generateReport() {
+  const btn = document.getElementById('genBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  document.getElementById('reportSection').style.display = 'none';
+
+  const focusCols = Array.from(
+    document.getElementById('focusCols')?.selectedOptions || []
+  ).map(o => o.value);
+
+  const payload = {
+    report_type:     selectedType,
+    language:        selectedLang,
+    focus_cols:      focusCols,
+    custom_question: document.getElementById('customQ')?.value.trim() || ''
+  };
+
+  try {
+    const r = await fetch('/api/report/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+
+    if (!r.ok || d.error) {
+      toast('❌ ' + (d.error || 'Erreur inconnue'), false);
+    } else {
+      lastReportMd = d.report;
+      document.getElementById('reportContent').innerHTML = marked.parse(d.report);
+      document.getElementById('tokenBadge').textContent =
+        `${d.tokens} tokens · ${d.model}`;
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('✅ Rapport généré avec succès !', true);
+    }
+  } catch(e) {
+    toast('❌ Erreur réseau : ' + e.message, false);
+  }
+
+  btn.classList.remove('loading');
+  btn.disabled = false;
+}
+
+// ── Copy / download / clear ───────────────────────────────────────
+function copyReport() {
+  if (!lastReportMd) return;
+  navigator.clipboard.writeText(lastReportMd)
+    .then(() => toast('📋 Rapport copié !', true))
+    .catch(() => toast('❌ Impossible de copier', false));
+}
+
+function downloadReport() {
+  if (!lastReportMd) return;
+  const blob = new Blob([lastReportMd], { type: 'text/markdown' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `rapport_dataset_${new Date().toISOString().slice(0,10)}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('⬇️ Téléchargement lancé', true);
+}
+
+function clearReport() {
+  lastReportMd = '';
+  document.getElementById('reportSection').style.display = 'none';
+}
+
+// ── Chat ──────────────────────────────────────────────────────────
+const QUICK_Q = [
+  'Résume les données en 3 points clés',
+  'Y a-t-il des valeurs aberrantes ?',
+  'Quelles colonnes ont des données manquantes ?',
+  'Quelles corrélations potentielles vois-tu ?',
+];
+
+function buildQuickQuestions() {
+  const wrap = document.getElementById('quickQuestions');
+  QUICK_Q.forEach(q => {
+    const btn = document.createElement('button');
+    btn.textContent = q;
+    btn.style.cssText = 'padding:4px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:rgba(255,255,255,.55);font-size:.72rem;cursor:pointer;transition:all .15s;';
+    btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,.12)';
+    btn.onmouseout  = () => btn.style.background = 'rgba(255,255,255,.06)';
+    btn.onclick = () => {
+      document.getElementById('chatInput').value = q;
+      sendChat();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function appendMsg(role, html) {
+  const box    = document.getElementById('chatBox');
+  const isUser = role === 'user';
+  const div    = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `
+    <div class="chat-avatar ${isUser ? 'avatar-user' : 'avatar-ai'}">
+      ${isUser ? '<i class="fas fa-user"></i>' : '<i class="fas fa-robot"></i>'}
+    </div>
+    <div class="chat-bubble ${isUser ? 'user-bubble' : ''}">${html}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const q     = input.value.trim();
+  if (!q) return;
+
+  input.value = '';
+  document.getElementById('chatSendBtn').disabled = true;
+  appendMsg('user', esc(q));
+  chatHistory.push({ role: 'user', content: q });
+
+  document.getElementById('thinkingIndicator').style.display = 'flex';
+
+  try {
+    const r = await fetch('/api/report/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: q,
+        history:  chatHistory.slice(0, -1),
+        language: selectedLang
+      })
+    });
+    const d = await r.json();
+    document.getElementById('thinkingIndicator').style.display = 'none';
+
+    if (!r.ok || d.error) {
+      appendMsg('assistant', `<span style="color:#f87171;">❌ ${esc(d.error || 'Erreur inconnue')}</span>`);
+    } else {
+      const html = marked.parse(d.answer);
+      appendMsg('assistant', html);
+      chatHistory.push({ role: 'assistant', content: d.answer });
+    }
+  } catch(e) {
+    document.getElementById('thinkingIndicator').style.display = 'none';
+    appendMsg('assistant', `<span style="color:#f87171;">❌ Erreur réseau</span>`);
+  }
+
+  document.getElementById('chatSendBtn').disabled = false;
+  document.getElementById('chatInput').focus();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+let _tt;
+function toast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.cssText = ok
+    ? 'display:flex;background:linear-gradient(135deg,#059669,#10b981);color:#fff;position:fixed;bottom:22px;right:22px;z-index:9999;padding:11px 18px;border-radius:10px;font-size:.82rem;font-weight:600;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);'
+    : 'display:flex;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;position:fixed;bottom:22px;right:22px;z-index:9999;padding:11px 18px;border-radius:10px;font-size:.82rem;font-weight:600;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,.5);';
+  clearTimeout(_tt);
+  _tt = setTimeout(() => el.style.display = 'none', 3500);
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+// ── Init ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  buildQuickQuestions();
+  appendMsg('assistant', marked.parse(
+    "Bonjour ! 👋 Je suis votre agent IA d'analyse de données.\n\n" +
+    "Je peux **générer des rapports complets** sur votre dataset ou **répondre à vos questions** " +
+    "sur les données chargées.\n\n" +
+    "Utilisez l'onglet **Générer un rapport** pour une analyse structurée, ou posez-moi " +
+    "directement vos questions ici."
+  ));
+});
+</script>
+{% endif %}
+{% endblock %}
